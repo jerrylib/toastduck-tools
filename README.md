@@ -1,6 +1,25 @@
-# React + Vite
+# toastduck-tools
+
+外贸小工具集合，部署在 GitHub Pages（生产环境 `base` 为 `/toastduck-tools/`）。
+
+当前页面：
+
+- `/` 时区时间：默认 8 国首都时间，可按国际区号或国家名自行增删，选择存在浏览器 localStorage（key `toastduck.worldClock`）
+- `/exchange-rate` 汇率换算
+- `/trade-docs` 贸易单证：一次录入生成六份英文单证 PDF，详见 [docs/trade-docs.md](docs/trade-docs.md)
+
+## 开发
+
+```bash
+npm install
+npm run dev
+npm run build
+```
+
+## 模板说明
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+
 
 Currently, two official plugins are available:
 
