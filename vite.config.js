@@ -3,7 +3,7 @@ import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig(() => ({
   // GitHub Pages 项目页部署在 /toastduck-tools/ 子路径下，产物资源必须走这个前缀
   base: '/',
   plugins: [

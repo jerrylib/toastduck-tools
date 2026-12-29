@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react'
 
+import { Icon, ToolHeader } from '../components/ToolUI'
+import './ExchangeRate.css'
+
+const symbols = {
+  CNY: '¥', USD: '$', EUR: '€', JPY: '¥', GBP: '£', AUD: 'A$', CAD: 'C$', CHF: 'Fr',
+  HKD: 'HK$', SGD: 'S$', NZD: 'NZ$', KRW: '₩', INR: '₹', THB: '฿', MYR: 'RM',
+  IDR: 'Rp', PHP: '₱', AED: 'د.إ', SAR: 'ر.س', VND: '₫', TWD: 'NT$',
+}
+
 const CURRENCIES = [
   { code: 'USD', name: '美元' },
   { code: 'EUR', name: '欧元' },
@@ -36,6 +45,16 @@ function getSavedCurrencies() {
   }
 }
 
+async function loadRates(signal) {
+  const response = await fetch('https://open.er-api.com/v6/latest/CNY', { signal })
+  if (!response.ok) throw new Error('获取汇率失败')
+  const data = await response.json()
+  if (data.result !== 'success' || CURRENCIES.some(({ code }) => !Number.isFinite(data.rates?.[code]))) {
+    throw new Error('汇率数据无效')
+  }
+  return data
+}
+
 function ExchangeRate() {
   const [amount, setAmount] = useState('')
   const [inputCurrency, setInputCurrency] = useState('CNY')
@@ -45,28 +64,28 @@ function ExchangeRate() {
   const [queryTime, setQueryTime] = useState('')
   const [error, setError] = useState('')
 
-  const fetchRates = async () => {
-    try {
-      setLoading(true)
-      setError('')
-      const response = await fetch('https://open.er-api.com/v6/latest/CNY')
-      if (!response.ok) throw new Error('获取汇率失败')
-      const data = await response.json()
-      if (data.result !== 'success' || CURRENCIES.some(({ code }) => !Number.isFinite(data.rates?.[code]))) {
-        throw new Error('汇率数据无效')
-      }
-      setRates(data.rates)
-      setQueryTime(data.time_last_update_utc || new Date().toLocaleString('zh-CN'))
-    } catch {
-      setError('获取汇率失败，请稍后重试')
-    } finally {
-      setLoading(false)
-    }
+  const [requestId, setRequestId] = useState(0)
+
+  const refreshRates = () => {
+    setLoading(true)
+    setError('')
+    setRequestId(id => id + 1)
   }
 
   useEffect(() => {
-    fetchRates()
-  }, [])
+    const controller = new AbortController()
+    const { signal } = controller
+    loadRates(signal).then(data => {
+      if (signal.aborted) return
+      setRates(data.rates)
+      setQueryTime(data.time_last_update_utc || new Date().toLocaleString('zh-CN'))
+    }).catch(() => {
+      if (!signal.aborted) setError('获取汇率失败，请稍后重试')
+    }).finally(() => {
+      if (!signal.aborted) setLoading(false)
+    })
+    return () => controller.abort()
+  }, [requestId])
 
   const numericAmount = Number(amount)
   const setCurrencyAmount = (currency, value) => {
@@ -76,6 +95,7 @@ function ExchangeRate() {
   const displayedAmount = (currency) => {
     if (amount === '' || !Number.isFinite(numericAmount)) return ''
     if (inputCurrency === currency) return amount
+    if (currency === 'CNY') return (numericAmount / rates[inputCurrency]).toFixed(2)
     if (inputCurrency === 'CNY') return (numericAmount * rates[currency]).toFixed(2)
     return (numericAmount / rates[inputCurrency] * rates[currency]).toFixed(2)
   }
@@ -89,78 +109,62 @@ function ExchangeRate() {
     })
   }
 
+  const currencies = [
+    { code: 'CNY', name: '人民币' },
+    ...CURRENCIES.filter(({ code }) => visibleCurrencies.includes(code)),
+  ]
+
   return (
-    <div className="page">
-      <h1>汇率换算</h1>
-      {loading && <p className="loading">加载汇率中...</p>}
-      {error && (
-        <div>
-          <p className="error">{error}</p>
-          <button onClick={fetchRates} className="retry-btn">重试</button>
-        </div>
-      )}
+    <main className="tool">
+      <ToolHeader title="汇率换算" caption="CURRENCY CONVERTER">
+        <button className="btn primary" onClick={refreshRates} disabled={loading}>
+          <Icon name="refresh" />{loading ? '刷新中…' : error ? '重试' : '刷新汇率'}
+        </button>
+      </ToolHeader>
+      {loading && <p role="status" className="loading">加载汇率中…</p>}
+      {error && <p role="alert" className="error">{error}</p>}
       {rates && (
         <>
-          <fieldset className="currency-options">
-            <legend>选择要显示的币种</legend>
-            {CURRENCIES.map(({ code, name }) => (
-              <label key={code}>
-                <input
-                  type="checkbox"
-                  checked={visibleCurrencies.includes(code)}
-                  onChange={() => toggleCurrency(code)}
-                />
-                {code} {name}
-              </label>
-            ))}
-          </fieldset>
-          <label className="currency-input cny-input">
-            <span className="input-caption">人民币金额</span>
-            <input
-              type="number"
-              min="0"
-              step="any"
-              value={inputCurrency === 'CNY' ? amount : amount === '' ? '' : (numericAmount / rates[inputCurrency]).toFixed(2)}
-              onChange={(event) => {
-                setInputCurrency('CNY')
-                setAmount(event.target.value)
-              }}
-              placeholder="输入金额"
-              inputMode="decimal"
-            />
-          </label>
-          <div className="currency-results">
-            {CURRENCIES.filter(({ code }) => visibleCurrencies.includes(code)).map(({ code, name }) => (
-              <div className="currency-result-row" key={code}>
-                <label htmlFor={`converted-${code}`}>
-                  <strong>{code}</strong>
-                  <span>{name} · 可编辑</span>
+          <div className="exchange-grid">
+            <section className="panel currency-results" aria-label="金额换算">
+              {currencies.map(({ code, name }) => (
+                <label className="currency-row" key={code}>
+                  <span className="currency-symbol" aria-hidden="true">{symbols[code]}</span>
+                  <span className="currency-name"><strong>{code}</strong>{name}</span>
+                  <span className="currency-amount">
+                    <span className="currency-edit">
+                      <input
+                        type="number" min="0" step="any" inputMode="decimal"
+                        value={displayedAmount(code)}
+                        onChange={(event) => setCurrencyAmount(code, event.target.value)}
+                        placeholder={code === 'CNY' ? '输入金额' : '换算结果'}
+                        aria-label={`${code} ${name}金额`}
+                      />
+                      <Icon name="edit" />
+                    </span>
+                    {code === 'CNY' ? '人民币金额' : `1 CNY = ${rates[code].toFixed(4)} ${code}`}
+                  </span>
                 </label>
-                <input
-                  id={`converted-${code}`}
-                  type="number"
-                  min="0"
-                  step="any"
-                  inputMode="decimal"
-                  value={displayedAmount(code)}
-                  onChange={(event) => setCurrencyAmount(code, event.target.value)}
-                  placeholder="换算结果"
-                />
+              ))}
+              <p className="rate-note"><Icon name="info" />修改任意币种的金额，其他金额会同步换算。</p>
+            </section>
+            <section className="panel currency-options" aria-labelledby="currencies">
+              <h2 id="currencies">显示币种<span>已选 {visibleCurrencies.length} / {CURRENCIES.length}</span></h2>
+              <div className="currency-list">
+                {CURRENCIES.map(({ code, name }) => (
+                  <label key={code}>
+                    <input type="checkbox" checked={visibleCurrencies.includes(code)}
+                      onChange={() => toggleCurrency(code)} />
+                    <strong>{code}</strong> {name}
+                  </label>
+                ))}
               </div>
-            ))}
+            </section>
           </div>
-          <p className="query-time">汇率更新时间：{queryTime}</p>
-          <div className="rate-summary">
-            {CURRENCIES.filter(({ code }) => visibleCurrencies.includes(code)).map(({ code }) => (
-              <span key={code}>1 CNY = {rates[code].toFixed(4)} {code}</span>
-            ))}
-          </div>
-          <button onClick={fetchRates} className="refresh-btn" disabled={loading}>
-            {loading ? '刷新中...' : '刷新汇率'}
-          </button>
+          <footer className="tool-footer"><span><Icon name="clock" />汇率更新时间 {queryTime}</span></footer>
         </>
       )}
-    </div>
+    </main>
   )
 }
 
