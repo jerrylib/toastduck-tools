@@ -1,3 +1,4 @@
+import { Icon, ToolHeader } from '../components/ToolUI'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CO_FORM_TYPES,
@@ -18,12 +19,16 @@ import { computeTotals } from '../lib/tradeDocs/calc'
 import { validateOrder } from '../lib/tradeDocs/validate'
 import { amountInWords } from '../lib/tradeDocs/amountWords'
 import { amount, todayISO, volume, weight } from '../lib/tradeDocs/format'
-import { buildOrderZip, mergeDocuments, renderAll } from '../lib/tradeDocs/pdf/generate'
+import { DOC_DEFINITIONS, buildOrderZip, mergeDocuments, renderAll } from '../lib/tradeDocs/pdf/generate'
 import { Checkbox, Field, Grid, Section } from '../components/tradeDocs/FormControls'
 import { ItemsEditor, PackagesEditor } from '../components/tradeDocs/Editors'
 import './TradeDocs.css'
 
 const STORAGE_KEY = 'toastduck.tradeDocs.order.v1'
+const documentNames = {
+  pi: '形式发票', ci: '商业发票', pl: '装箱单',
+  sc: '销售合同', co: '原产地证草稿', si: '装运指示',
+}
 
 const loadStoredOrder = () => {
   try {
@@ -205,72 +210,68 @@ function TradeDocs() {
   const folder = orderFolderName(order)
 
   return (
-    <div className="td-page">
-      <header className="td-head">
-        <div className="td-head-text">
-          <h1>贸易单证</h1>
-          <p className="td-head-sub">一次录入 · 六份英文单证 · 数据同源</p>
-        </div>
+    <div className="tool td-page">
+      <ToolHeader title="贸易单证" caption="TRADE DOCUMENTS">
         <div className="td-head-actions">
-          <button type="button" className="td-btn" onClick={() => { setOrder(sampleOrder()); setOutputs(null) }}>载入示例</button>
-          <button type="button" className="td-btn" onClick={() => fileRef.current?.click()}>导入 JSON</button>
-          <button type="button" className="td-btn" onClick={handleExportJson}>导出 JSON</button>
-          <button type="button" className="td-btn td-btn--danger" onClick={resetOrder}>清空</button>
+          <button type="button" className="td-btn" onClick={() => { setOrder(sampleOrder()); setOutputs(null) }}><Icon name="file" />载入示例</button>
+          <button type="button" className="td-btn" onClick={() => fileRef.current?.click()}><Icon name="upload" />导入 JSON</button>
+          <button type="button" className="td-btn" onClick={handleExportJson}><Icon name="download" />导出 JSON</button>
+          <button type="button" className="td-btn td-btn--danger" onClick={resetOrder}><Icon name="trash" />清空</button>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={handleImportJson} />
         </div>
-      </header>
+      </ToolHeader>
 
       {notice ? <p className="td-notice" role="status">{notice}</p> : null}
 
       <div className="td-layout">
         <main className="td-main">
-          <Section title="1. 基本订单信息" subtitle="Order Information">
+          <Section number="01" defaultOpen title="基本订单信息" subtitle="Order Information">
             <Grid columns={3}>
-              <Field label="Order Number 订单编号" value={order.meta.orderNo} onChange={(v) => update('meta', 'orderNo', v)} placeholder="Order-2026-001" />
-              <Field label="Contract Number 合同编号" value={order.meta.contractNo} onChange={(v) => update('meta', 'contractNo', v)} />
-              <Field label="PI Number 形式发票编号" value={order.meta.piNo} onChange={(v) => update('meta', 'piNo', v)} />
-              <Field label="Invoice Number 商业发票编号" value={order.meta.invoiceNo} onChange={(v) => update('meta', 'invoiceNo', v)} />
-              <Field label="Packing List No. 装箱单编号" value={order.meta.packingListNo} onChange={(v) => update('meta', 'packingListNo', v)} />
-              <Field label="Currency 交易币种" value={order.meta.currency} onChange={(v) => update('meta', 'currency', v)} options={CURRENCIES} />
-              <Field label="Order Date 订单日期" type="date" value={order.meta.orderDate} onChange={(v) => update('meta', 'orderDate', v)} />
-              <Field label="Invoice Date 发票日期" type="date" value={order.meta.invoiceDate} onChange={(v) => update('meta', 'invoiceDate', v)} />
-              <Field label="PI Validity 形式发票有效期" type="date" value={order.meta.piValidityDate} onChange={(v) => update('meta', 'piValidityDate', v)} />
-              <Field label="Contract Date 合同日期" type="date" value={order.meta.contractDate} onChange={(v) => update('meta', 'contractDate', v)} />
-              <Field label="Delivery Date 交货日期" type="date" value={order.meta.deliveryDate} onChange={(v) => update('meta', 'deliveryDate', v)} />
-              <Field label="Trade Terms 贸易术语" value={order.meta.tradeTerms} onChange={(v) => update('meta', 'tradeTerms', v)} options={INCOTERMS} />
-              <Field label="Payment Terms 付款方式" value={order.meta.paymentTerms} onChange={(v) => update('meta', 'paymentTerms', v)} options={PAYMENT_TERMS} />
-              <Field label="Country of Origin 原产国" value={order.meta.originCountry} onChange={(v) => update('meta', 'originCountry', v)} />
-              <Field label="Country of Destination 目的国" value={order.meta.destinationCountry} onChange={(v) => update('meta', 'destinationCountry', v)} />
+              <Field label="订单编号" english="Order Number" value={order.meta.orderNo} onChange={(v) => update('meta', 'orderNo', v)} placeholder="Order-2026-001" />
+              <Field label="合同编号" english="Contract Number" value={order.meta.contractNo} onChange={(v) => update('meta', 'contractNo', v)} />
+              <Field label="形式发票编号" english="PI Number" value={order.meta.piNo} onChange={(v) => update('meta', 'piNo', v)} />
+              <Field label="商业发票编号" english="Invoice Number" value={order.meta.invoiceNo} onChange={(v) => update('meta', 'invoiceNo', v)} />
+              <Field label="装箱单编号" english="Packing List No." value={order.meta.packingListNo} onChange={(v) => update('meta', 'packingListNo', v)} />
+              <Field label="交易币种" english="Currency" value={order.meta.currency} onChange={(v) => update('meta', 'currency', v)} options={CURRENCIES} />
+              <Field label="订单日期" english="Order Date" type="date" value={order.meta.orderDate} onChange={(v) => update('meta', 'orderDate', v)} />
+              <Field label="发票日期" english="Invoice Date" type="date" value={order.meta.invoiceDate} onChange={(v) => update('meta', 'invoiceDate', v)} />
+              <Field label="形式发票有效期" english="PI Validity" type="date" value={order.meta.piValidityDate} onChange={(v) => update('meta', 'piValidityDate', v)} />
+              <Field label="合同日期" english="Contract Date" type="date" value={order.meta.contractDate} onChange={(v) => update('meta', 'contractDate', v)} />
+              <Field label="交货日期" english="Delivery Date" type="date" value={order.meta.deliveryDate} onChange={(v) => update('meta', 'deliveryDate', v)} />
+              <Field label="贸易术语" english="Trade Terms" value={order.meta.tradeTerms} onChange={(v) => update('meta', 'tradeTerms', v)} options={INCOTERMS} />
+              <Field label="付款方式" english="Payment Terms" value={order.meta.paymentTerms} onChange={(v) => update('meta', 'paymentTerms', v)} options={PAYMENT_TERMS} />
+              <Field label="原产国" english="Country of Origin" value={order.meta.originCountry} onChange={(v) => update('meta', 'originCountry', v)} />
+              <Field label="目的国" english="Country of Destination" value={order.meta.destinationCountry} onChange={(v) => update('meta', 'destinationCountry', v)} />
             </Grid>
             <div className="td-inline-actions">
               <button type="button" className="td-btn td-btn--ghost" onClick={fillToday}>填入今天日期</button>
             </div>
           </Section>
 
-          <Section title="2. 出口商 / Exporter (Seller)">
+          <Section number="02" title="出口商" subtitle="Exporter (Seller)">
             <Grid columns={3}>
-              <Field label="Company Name 公司名称" value={order.exporter.companyName} onChange={(v) => update('exporter', 'companyName', v)} />
-              <Field label="Contact Person 联系人" value={order.exporter.contactPerson} onChange={(v) => update('exporter', 'contactPerson', v)} />
-              <Field label="Telephone 电话" value={order.exporter.telephone} onChange={(v) => update('exporter', 'telephone', v)} />
-              <Field label="Email 邮箱" value={order.exporter.email} onChange={(v) => update('exporter', 'email', v)} />
-              <Field label="Tax ID / Reg. No. 税号" value={order.exporter.taxId} onChange={(v) => update('exporter', 'taxId', v)} />
-              <Field label="Bank Name 银行名称" value={order.exporter.bankName} onChange={(v) => update('exporter', 'bankName', v)} />
-              <Field label="Company Address 公司地址" type="textarea" rows={2} value={order.exporter.address} onChange={(v) => update('exporter', 'address', v)} wide />
-              <Field label="Account Name 账户名" value={order.exporter.accountName} onChange={(v) => update('exporter', 'accountName', v)} />
-              <Field label="Account No. / IBAN 账号" value={order.exporter.accountNumber} onChange={(v) => update('exporter', 'accountNumber', v)} />
+              <Field label="公司名称" english="Company Name" value={order.exporter.companyName} onChange={(v) => update('exporter', 'companyName', v)} />
+              <Field label="联系人" english="Contact Person" value={order.exporter.contactPerson} onChange={(v) => update('exporter', 'contactPerson', v)} />
+              <Field label="电话" english="Telephone" value={order.exporter.telephone} onChange={(v) => update('exporter', 'telephone', v)} />
+              <Field label="邮箱" english="Email" value={order.exporter.email} onChange={(v) => update('exporter', 'email', v)} />
+              <Field label="税号" english="Tax ID / Reg. No." value={order.exporter.taxId} onChange={(v) => update('exporter', 'taxId', v)} />
+              <Field label="银行名称" english="Bank Name" value={order.exporter.bankName} onChange={(v) => update('exporter', 'bankName', v)} />
+              <Field label="公司地址" english="Company Address" type="textarea" rows={2} value={order.exporter.address} onChange={(v) => update('exporter', 'address', v)} wide />
+              <Field label="账户名" english="Account Name" value={order.exporter.accountName} onChange={(v) => update('exporter', 'accountName', v)} />
+              <Field label="账号" english="Account No. / IBAN" value={order.exporter.accountNumber} onChange={(v) => update('exporter', 'accountNumber', v)} />
               <Field label="SWIFT / BIC" value={order.exporter.swift} onChange={(v) => update('exporter', 'swift', v)} />
-              <Field label="Bank Address 银行地址" value={order.exporter.bankAddress} onChange={(v) => update('exporter', 'bankAddress', v)} wide />
+              <Field label="银行地址" english="Bank Address" value={order.exporter.bankAddress} onChange={(v) => update('exporter', 'bankAddress', v)} wide />
             </Grid>
           </Section>
 
-          <Section title="3. 进口商、收货人与通知方" subtitle="Importer / Consignee / Notify Party">
+          <Section number="03" title="进口商、收货人与通知方" subtitle="Importer / Consignee / Notify Party">
             <Grid columns={3}>
-              <Field label="Company Name 公司名称" value={order.importer.companyName} onChange={(v) => update('importer', 'companyName', v)} />
-              <Field label="Contact Person 联系人" value={order.importer.contactPerson} onChange={(v) => update('importer', 'contactPerson', v)} />
-              <Field label="Telephone 电话" value={order.importer.telephone} onChange={(v) => update('importer', 'telephone', v)} />
-              <Field label="Company Address 地址" type="textarea" rows={2} value={order.importer.address} onChange={(v) => update('importer', 'address', v)} wide />
-              <Field label="Email 邮箱" value={order.importer.email} onChange={(v) => update('importer', 'email', v)} />
-              <Field label="Tax ID / Reg. No. 税号" value={order.importer.taxId} onChange={(v) => update('importer', 'taxId', v)} />
+              <Field label="公司名称" english="Company Name" value={order.importer.companyName} onChange={(v) => update('importer', 'companyName', v)} />
+              <Field label="联系人" english="Contact Person" value={order.importer.contactPerson} onChange={(v) => update('importer', 'contactPerson', v)} />
+              <Field label="电话" english="Telephone" value={order.importer.telephone} onChange={(v) => update('importer', 'telephone', v)} />
+              <Field label="地址" english="Company Address" type="textarea" rows={2} value={order.importer.address} onChange={(v) => update('importer', 'address', v)} wide />
+              <Field label="邮箱" english="Email" value={order.importer.email} onChange={(v) => update('importer', 'email', v)} />
+              <Field label="税号" english="Tax ID / Reg. No." value={order.importer.taxId} onChange={(v) => update('importer', 'taxId', v)} />
             </Grid>
 
             <div className="td-subhead">
@@ -283,14 +284,14 @@ function TradeDocs() {
             </div>
             <Grid columns={1}>
               <Field
-                label="Consignee Name 收货人"
+                label="收货人" english="Consignee Name"
                 value={order.delivery.consigneeSameAsBuyer ? order.importer.companyName : order.delivery.consigneeName}
                 onChange={(v) => update('delivery', 'consigneeName', v)}
                 disabled={order.delivery.consigneeSameAsBuyer}
                 hint="勾选后自动引用进口商信息"
               />
               <Field
-                label="Consignee Address 收货地址"
+                label="收货地址" english="Consignee Address"
                 value={order.delivery.consigneeSameAsBuyer ? order.importer.address : order.delivery.consigneeAddress}
                 onChange={(v) => update('delivery', 'consigneeAddress', v)}
                 disabled={order.delivery.consigneeSameAsBuyer}
@@ -308,7 +309,7 @@ function TradeDocs() {
             </div>
             <Grid columns={1}>
               <Field
-                label="Notify Party Name 通知方"
+                label="通知方" english="Notify Party Name"
                 value={order.delivery.notifySameAsConsignee
                   ? (order.delivery.consigneeSameAsBuyer ? order.importer.companyName : order.delivery.consigneeName)
                   : order.delivery.notifyName}
@@ -316,7 +317,7 @@ function TradeDocs() {
                 disabled={order.delivery.notifySameAsConsignee}
               />
               <Field
-                label="Notify Party Address 通知方地址"
+                label="通知方地址" english="Notify Party Address"
                 value={order.delivery.notifySameAsConsignee
                   ? (order.delivery.consigneeSameAsBuyer ? order.importer.address : order.delivery.consigneeAddress)
                   : order.delivery.notifyAddress}
@@ -327,7 +328,7 @@ function TradeDocs() {
             </Grid>
           </Section>
 
-          <Section title="4. 商品明细" subtitle={`${order.items.length} 个商品 · 金额自动计算`}>
+          <Section number="04" title="商品明细" subtitle={`${order.items.length} 个商品 · 金额自动计算`}>
             <ItemsEditor
               items={totals.items}
               currency={currency}
@@ -340,34 +341,34 @@ function TradeDocs() {
             />
           </Section>
 
-          <Section title="5. 物流与运输">
+          <Section number="05" title="物流与运输">
             <Grid columns={2}>
-              <Field label="Shipping Method 运输方式" value={order.logistics.method} onChange={(v) => update('logistics', 'method', v)} options={SHIPPING_METHODS} />
-              <Field label="Port of Loading 起运港" value={order.logistics.portOfLoading} onChange={(v) => update('logistics', 'portOfLoading', v)} />
-              <Field label="Port of Discharge 卸货港" value={order.logistics.portOfDischarge} onChange={(v) => update('logistics', 'portOfDischarge', v)} />
-              <Field label="Place of Receipt 收货地" value={order.logistics.placeOfReceipt} onChange={(v) => update('logistics', 'placeOfReceipt', v)} />
-              <Field label="Place of Delivery 交货地" value={order.logistics.placeOfDelivery} onChange={(v) => update('logistics', 'placeOfDelivery', v)} />
-              <Field label="Vessel / Flight 船名或航班" value={order.logistics.vessel} onChange={(v) => update('logistics', 'vessel', v)} />
-              <Field label="Voyage No. 航次" value={order.logistics.voyage} onChange={(v) => update('logistics', 'voyage', v)} />
-              <Field label="ETD 预计离港" type="date" value={order.logistics.etd} onChange={(v) => update('logistics', 'etd', v)} />
-              <Field label="ETA 预计到港" type="date" value={order.logistics.eta} onChange={(v) => update('logistics', 'eta', v)} />
-              <Field label="Booking No. 订舱号" value={order.logistics.bookingNo} onChange={(v) => update('logistics', 'bookingNo', v)} />
-              <Field label="Forwarding Agent 货代" value={order.logistics.forwarder} onChange={(v) => update('logistics', 'forwarder', v)} />
-              <Field label="Container No. 箱号" value={order.logistics.containerNo} onChange={(v) => update('logistics', 'containerNo', v)} />
-              <Field label="Seal No. 铅封号" value={order.logistics.sealNo} onChange={(v) => update('logistics', 'sealNo', v)} />
-              <Field label="Package Type 包装类型" value={order.logistics.packageType} onChange={(v) => update('logistics', 'packageType', v)} options={PACKAGE_TYPES} />
-              <Field label="B/L Type 提单类型" value={order.logistics.blType} onChange={(v) => update('logistics', 'blType', v)} />
-              <Field label="Freight Terms 运费条款" value={order.logistics.freightTerms} onChange={(v) => update('logistics', 'freightTerms', v)} options={['Prepaid', 'Collect']} />
+              <Field label="运输方式" english="Shipping Method" value={order.logistics.method} onChange={(v) => update('logistics', 'method', v)} options={SHIPPING_METHODS} />
+              <Field label="起运港" english="Port of Loading" value={order.logistics.portOfLoading} onChange={(v) => update('logistics', 'portOfLoading', v)} />
+              <Field label="卸货港" english="Port of Discharge" value={order.logistics.portOfDischarge} onChange={(v) => update('logistics', 'portOfDischarge', v)} />
+              <Field label="收货地" english="Place of Receipt" value={order.logistics.placeOfReceipt} onChange={(v) => update('logistics', 'placeOfReceipt', v)} />
+              <Field label="交货地" english="Place of Delivery" value={order.logistics.placeOfDelivery} onChange={(v) => update('logistics', 'placeOfDelivery', v)} />
+              <Field label="船名或航班" english="Vessel / Flight" value={order.logistics.vessel} onChange={(v) => update('logistics', 'vessel', v)} />
+              <Field label="航次" english="Voyage No." value={order.logistics.voyage} onChange={(v) => update('logistics', 'voyage', v)} />
+              <Field label="预计离港" english="ETD" type="date" value={order.logistics.etd} onChange={(v) => update('logistics', 'etd', v)} />
+              <Field label="预计到港" english="ETA" type="date" value={order.logistics.eta} onChange={(v) => update('logistics', 'eta', v)} />
+              <Field label="订舱号" english="Booking No." value={order.logistics.bookingNo} onChange={(v) => update('logistics', 'bookingNo', v)} />
+              <Field label="货代" english="Forwarding Agent" value={order.logistics.forwarder} onChange={(v) => update('logistics', 'forwarder', v)} />
+              <Field label="箱号" english="Container No." value={order.logistics.containerNo} onChange={(v) => update('logistics', 'containerNo', v)} />
+              <Field label="铅封号" english="Seal No." value={order.logistics.sealNo} onChange={(v) => update('logistics', 'sealNo', v)} />
+              <Field label="包装类型" english="Package Type" value={order.logistics.packageType} onChange={(v) => update('logistics', 'packageType', v)} options={PACKAGE_TYPES} />
+              <Field label="提单类型" english="B/L Type" value={order.logistics.blType} onChange={(v) => update('logistics', 'blType', v)} />
+              <Field label="运费条款" english="Freight Terms" value={order.logistics.freightTerms} onChange={(v) => update('logistics', 'freightTerms', v)} options={['Prepaid', 'Collect']} />
             </Grid>
             <Grid columns={1}>
-              <Field label="Shipping Marks 唛头" type="textarea" rows={3} value={order.logistics.shippingMarks} onChange={(v) => update('logistics', 'shippingMarks', v)} />
-              <Field label="Special Instructions 特殊要求" type="textarea" rows={2} value={order.logistics.specialInstructions} onChange={(v) => update('logistics', 'specialInstructions', v)} />
+              <Field label="唛头" english="Shipping Marks" type="textarea" rows={3} value={order.logistics.shippingMarks} onChange={(v) => update('logistics', 'shippingMarks', v)} />
+              <Field label="特殊要求" english="Special Instructions" type="textarea" rows={2} value={order.logistics.specialInstructions} onChange={(v) => update('logistics', 'specialInstructions', v)} />
             </Grid>
 
             <div className="td-subhead"><span>费用 Charges</span></div>
             <Grid columns={3}>
-              <Field label={`Freight (${currency}) 运费`} type="number" value={order.logistics.freight} onChange={(v) => update('logistics', 'freight', v)} />
-              <Field label={`Insurance (${currency}) 保险费`} type="number" value={order.logistics.insurance} onChange={(v) => update('logistics', 'insurance', v)} />
+              <Field label="运费" english={`Freight (${currency})`} type="number" value={order.logistics.freight} onChange={(v) => update('logistics', 'freight', v)} />
+              <Field label="保险费" english={`Insurance (${currency})`} type="number" value={order.logistics.insurance} onChange={(v) => update('logistics', 'insurance', v)} />
               <div className="td-checks">
                 <Checkbox label="运费计入发票总额" checked={order.logistics.freightIncluded} onChange={(v) => update('logistics', 'freightIncluded', v)} />
                 <Checkbox label="保险费计入发票总额" checked={order.logistics.insuranceIncluded} onChange={(v) => update('logistics', 'insuranceIncluded', v)} />
@@ -376,7 +377,7 @@ function TradeDocs() {
             <p className="td-tip">不同 Incoterms 的费用责任不同：费用默认单独列示、不计入发票金额，需要计入时请手动勾选。</p>
           </Section>
 
-          <Section title="6. 包装明细" subtitle={`${order.packages.length} 个包装单元 · CBM 自动计算`}>
+          <Section number="06" title="包装明细" subtitle={`${order.packages.length} 个包装单元 · CBM 自动计算`}>
             <PackagesEditor
               packages={totals.packages}
               onUpdate={updatePackage}
@@ -388,15 +389,15 @@ function TradeDocs() {
             />
           </Section>
 
-          <Section title="7. 合同条款" subtitle="Sales Contract Clauses" defaultOpen={false}>
+          <Section number="07" title="合同条款" subtitle="Sales Contract Clauses">
             <Grid columns={2}>
-              <Field label="包装要求 Packing" type="textarea" value={order.terms.packing} onChange={(v) => updateTerm('packing', v)} wide />
-              <Field label="单据要求 Shipping Documents" type="textarea" value={order.terms.shippingDocs} onChange={(v) => updateTerm('shippingDocs', v)} wide />
-              <Field label="质量要求 Quality" type="textarea" value={order.terms.quality} onChange={(v) => updateTerm('quality', v)} wide />
-              <Field label="检验条款 Inspection" type="textarea" value={order.terms.inspection} onChange={(v) => updateTerm('inspection', v)} wide />
-              <Field label="不可抗力 Force Majeure" type="textarea" value={order.terms.forceMajeure} onChange={(v) => updateTerm('forceMajeure', v)} wide />
-              <Field label="争议解决 Dispute Resolution" type="textarea" value={order.terms.dispute} onChange={(v) => updateTerm('dispute', v)} wide />
-              <Field label="适用法律 Governing Law" type="textarea" rows={2} value={order.terms.governingLaw} onChange={(v) => updateTerm('governingLaw', v)} wide />
+              <Field label="包装要求" english="Packing" type="textarea" value={order.terms.packing} onChange={(v) => updateTerm('packing', v)} wide />
+              <Field label="单据要求" english="Shipping Documents" type="textarea" value={order.terms.shippingDocs} onChange={(v) => updateTerm('shippingDocs', v)} wide />
+              <Field label="质量要求" english="Quality" type="textarea" value={order.terms.quality} onChange={(v) => updateTerm('quality', v)} wide />
+              <Field label="检验条款" english="Inspection" type="textarea" value={order.terms.inspection} onChange={(v) => updateTerm('inspection', v)} wide />
+              <Field label="不可抗力" english="Force Majeure" type="textarea" value={order.terms.forceMajeure} onChange={(v) => updateTerm('forceMajeure', v)} wide />
+              <Field label="争议解决" english="Dispute Resolution" type="textarea" value={order.terms.dispute} onChange={(v) => updateTerm('dispute', v)} wide />
+              <Field label="适用法律" english="Governing Law" type="textarea" rows={2} value={order.terms.governingLaw} onChange={(v) => updateTerm('governingLaw', v)} wide />
             </Grid>
             <div className="td-inline-actions">
               <button
@@ -409,12 +410,12 @@ function TradeDocs() {
             </div>
           </Section>
 
-          <Section title="8. 页眉与签发设置" defaultOpen={false}>
+          <Section number="08" title="页眉与签发设置">
             <Grid columns={3}>
-              <Field label="Authorized Signatory 签字人" value={order.settings.authorizedSignatory} onChange={(v) => updateSetting('authorizedSignatory', v)} />
-              <Field label="C/O Form 原产地证形式" value={order.settings.coFormType} onChange={(v) => updateSetting('coFormType', v)} options={CO_FORM_TYPES} />
-              <Field label="Issuing Authority 签发机构" value={order.settings.issuingAuthority} onChange={(v) => updateSetting('issuingAuthority', v)} />
-              <Field label="Footer 页脚文字" value={order.settings.footerText} onChange={(v) => updateSetting('footerText', v)} wide />
+              <Field label="签字人" english="Authorized Signatory" value={order.settings.authorizedSignatory} onChange={(v) => updateSetting('authorizedSignatory', v)} />
+              <Field label="原产地证形式" english="C/O Form" value={order.settings.coFormType} onChange={(v) => updateSetting('coFormType', v)} options={CO_FORM_TYPES} />
+              <Field label="签发机构" english="Issuing Authority" value={order.settings.issuingAuthority} onChange={(v) => updateSetting('issuingAuthority', v)} />
+              <Field label="页脚文字" english="Footer" value={order.settings.footerText} onChange={(v) => updateSetting('footerText', v)} wide />
             </Grid>
             <div className="td-logo-row">
               <div>
@@ -439,10 +440,10 @@ function TradeDocs() {
         <aside className="td-side">
           <div className="td-card">
             <h2 className="td-card-title">订单汇总</h2>
+            <p className="td-total">发票总额 · {currency}<strong>{amount(totals.invoiceTotal)}</strong></p>
             <dl className="td-summary">
               <div><dt>商品金额</dt><dd>{currency} {amount(totals.subtotal)}</dd></div>
-              <div><dt>发票总额</dt><dd className="td-strong">{currency} {amount(totals.invoiceTotal)}</dd></div>
-              <div><dt>商品 / 件数</dt><dd>{amount(totals.itemsQuantity, 0)} / {amount(totals.totalCartons, 0)}</dd></div>
+              <div><dt>商品数量 / 箱数</dt><dd>{amount(totals.itemsQuantity, 0)} / {amount(totals.totalCartons, 0)}</dd></div>
               <div><dt>净重 / 毛重</dt><dd>{weight(totals.netWeight)} / {weight(totals.grossWeight)} KGS</dd></div>
               <div><dt>总体积</dt><dd>{volume(totals.totalCbm)} CBM</dd></div>
             </dl>
@@ -471,13 +472,14 @@ function TradeDocs() {
           </div>
 
           <div className="td-card">
-            <h2 className="td-card-title">单证输出</h2>
+            <h2 className="td-card-title">单证输出<span className="td-badge">{DOC_DEFINITIONS.length} 份 PDF</span></h2>
             <button
               type="button"
               className="td-btn td-btn--primary td-generate"
               onClick={handleGenerate}
               disabled={generating || !validation.canGenerate}
             >
+              <Icon name="download" />
               {generating ? (progress || '正在生成…') : '生成六份 PDF'}
             </button>
             {!validation.canGenerate ? (
@@ -515,7 +517,17 @@ function TradeDocs() {
                 <p className="td-tip">生成时间 {outputs.generatedAt}</p>
               </>
             ) : (
-              <p className="td-tip">六份 PDF 会在浏览器本地生成，不会上传任何订单数据。</p>
+              <>
+                <p className="td-tip"><Icon name="lock" /> 在浏览器本地生成，订单数据不上传。</p>
+                <ul className="td-output-list">
+                  {DOC_DEFINITIONS.map(({ key, label }) => (
+                    <li key={key}>
+                      <Icon name="file" />{label}
+                      <span className="td-document-name">{documentNames[key]}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </div>
         </aside>

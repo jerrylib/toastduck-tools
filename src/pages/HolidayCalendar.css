@@ -1,150 +1,94 @@
 .holiday-calendar {
-  --line: #2a2d39;
-  --muted: #a2a9bb;
-  --ink: #f5f5fa;
-  color-scheme: dark;
-  box-sizing: border-box;
-  width: min(1200px, calc(100% - 40px));
-  margin: 26px auto 40px;
-  padding: 28px;
-  border-radius: 20px;
-  color: var(--ink);
-  background: radial-gradient(ellipse 70% 340px at 2% -10%, #2b1d4b, transparent),
-              radial-gradient(ellipse 50% 290px at 100% 0, #15213d, transparent), #0e1016;
-  box-shadow: 0 24px 55px -42px #050511;
-  text-align: left;
-  font-size: 14px;
-  line-height: 1.5;
-  font-variant-numeric: tabular-nums;
-
-  h1, h2, h3 {
-    margin: 0;
-    color: inherit;
-    line-height: 1.3;
-    font-weight: 650;
-    letter-spacing: 0;
-  }
-  h1 { font-size: 26px; margin-bottom: 6px; }
-  h2 { font-size: 21px; }
-  p, footer { color: var(--muted); font-size: 13px; }
-  footer { margin-top: 16px; font-size: 12px; }
-  button, input {
-    font: inherit;
-    color: inherit;
-    border: 1px solid #343746;
-    border-radius: 8px;
-    background: #1b1e29;
-  }
-  button {
-    padding: 6px 13px;
-    cursor: pointer;
-    &:enabled:hover { background: #2d3040; }
-    &:disabled { cursor: default; }
-  }
-  :focus-visible { outline: 2px solid #c1a0ff; outline-offset: 2px; }
-  .hc-row, .hc-zone, .hc-toolbar div, .hc-countries, label {
+  .hc-row, .hc-zone, .hc-toolbar div, .hc-countries, label, .hc-more {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-  .hc-row { justify-content: space-between; }
-  .hc-zone {
-    font-size: 13px;
-    color: #c3c9e9;
-    white-space: nowrap;
+  .hc-row { justify-content: space-between; flex-wrap: wrap; }
+  .hc-zone, .hc-count, [role=status] { color: var(--muted); font-size: 14px; }
+  .hc-count { margin-left: auto; }
+  .hc-countries { margin-bottom: 24px; flex-wrap: wrap; }
+  button:not(.hc-day), label {
+    min-height: 44px;
+    padding: 7px 14px;
+    border: 1px solid var(--ink);
+    border-radius: 24px;
+    background: white;
+    cursor: pointer;
+    font-size: 14px;
   }
-  .hc-countries {
-    margin-top: 22px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--line);
-    flex-wrap: wrap;
-    label, .hc-more {
-      padding: 7px 12px;
-      border-radius: 9px;
-      border: 1px solid #343746;
-      color: #bdc3d0;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    label:hover { background: #252839; }
-    label:has(:checked) {
-      color: var(--country);
-      border-color: color-mix(in srgb, var(--country) 34%, transparent);
-      background: color-mix(in srgb, var(--country) 9%, #10131a);
-    }
-    input[type=checkbox] {
-      margin: 0;
-      width: 15px;
-      height: 15px;
-      accent-color: var(--country);
-      cursor: pointer;
-    }
-    .hc-more { color: #d2c0fb; border-style: dashed; }
+  button:enabled:hover, label:hover { background: var(--butter); }
+  label {
+    position: relative;
+    &:has(:checked) { background: color-mix(in srgb, var(--country) 38%, white); }
+    &:has(:focus-visible) { outline: 3px solid #89500c; outline-offset: 2px; }
+    .icon { width: 17px; height: 17px; }
   }
+  input[type=checkbox] { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; }
+  button.hc-more { background: transparent; border-style: dashed; }
+  .hc-panel { overflow: hidden; }
   .hc-toolbar {
-    margin: 18px 0;
-    button[aria-label] { font-size: 22px; line-height: 21px; }
+    padding: 16px 24px;
+    h2 { font-size: 23px; }
+    button[aria-label] { width: 44px; padding: 0; }
+    button:not([aria-label]) { background: var(--gold); font-weight: bold; }
+    button:disabled { opacity: .5; cursor: default; }
   }
-  [role=status] p { margin-bottom: 12px; }
-  .hc-warning, [role=alert] { color: #ffcb8a; }
+  [role=status] p, [role=alert] { margin-bottom: 14px; }
+  .hc-warning { color: var(--danger); }
   .hc-warning button { margin-left: 8px; }
   .hc-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 1px;
-    border: 1px solid var(--line);
-    border-radius: 13px;
-    overflow: hidden;
-    background: var(--line);
+    border-top: 1px solid var(--ink);
+    font-size: 14px;
   }
   .hc-week {
-    padding: 10px;
-    background: #1e212c;
-    color: #bbc0ce;
+    padding: 10px 0;
+    background: var(--butter);
+    border-bottom: 1px solid var(--ink);
     text-align: center;
-    font-size: 13px;
+    font-weight: bold;
   }
-  .hc-week:nth-child(n+6) { color: #c7afff; }
-  .hc-empty { background: #101219; }
+  .hc-day, .hc-empty {
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    &:nth-child(7n), &:nth-child(7n-1) { background: #fdfaf3; }
+    &:nth-child(7n) { border-right: 0; }
+    &:nth-last-child(-n+7) { border-bottom: 0; }
+  }
   .hc-day {
     display: flex;
     flex-direction: column;
     padding: 7px;
-    gap: 5px;
-    min-height: 98px;
+    gap: 4px;
+    min-height: 92px;
     text-align: left;
-    border: 0;
-    border-radius: 0;
-    background: #161820;
-    &:nth-child(7n), &:nth-child(7n-1) { background: #191a26; }
+    &:disabled { opacity: 1; color: var(--ink); }
     &:focus-visible { outline-offset: -3px; }
     &[aria-current] {
-      background: #221d34;
-      box-shadow: inset 0 0 0 1px #8560cb;
-      .hc-number { background: #7848d2; color: white; }
+      background: var(--butter);
+      .hc-number { background: var(--gold); border: 1px solid; }
     }
   }
   .hc-number {
     display: grid;
     place-items: center;
-    width: 27px;
-    height: 27px;
-    font-weight: 550;
+    width: 28px;
+    height: 28px;
+    font-weight: bold;
     border-radius: 50%;
-    color: #dee1ec;
   }
   .hc-bars { display: grid; width: 100%; gap: 4px; }
   .hc-bar, .hc-detail {
     min-width: 0;
-    padding: 5px 7px;
+    padding: 4px 8px;
     font-size: 12px;
-    color: var(--country);
-    border-radius: 5px;
-    border-left: 3px solid;
-    background: color-mix(in srgb, var(--country) 12%, transparent);
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--country) 38%, white);
     strong {
       display: block;
-      font-weight: 600;
+      font-size: 13px;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
@@ -152,59 +96,47 @@
   }
   .hc-extra { color: var(--muted); font-size: 12px; }
   dialog {
-    box-sizing: border-box;
-    width: min(500px, 94vw);
+    width: min(540px, 94vw);
     padding: 20px;
-    background: #151720;
+    background: var(--cream);
     color: var(--ink);
-    border: 1px solid #393c49;
-    border-radius: 16px;
-    box-shadow: 0 12px 70px #0006;
-    &::backdrop { background: #060710a8; }
-    input[type=search] { width: 100%; padding: 10px; margin: 16px 0; }
+    border: 1.5px solid var(--ink);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    &::backdrop { background: #322d2280; }
+    input[type=search] { width: 100%; padding: 10px 16px; margin: 16px 0; border: 1px solid; border-radius: 24px; }
   }
   .hc-options {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-    gap: 7px;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 8px;
     max-height: 48vh;
     overflow-y: auto;
     margin-bottom: 16px;
-    padding: 4px;
+    padding: 6px;
     p { grid-column: 1 / -1; }
   }
   .hc-detail {
     margin-top: 12px;
     padding: 12px;
     font-size: 15px;
-    strong { white-space: normal; }
+    strong { white-space: normal; font-size: 16px; }
     b { display: block; font-size: 18px; margin: 4px 0; }
   }
   @media (max-width: 900px) {
-    width: calc(100% - 20px);
-    padding: 16px;
     .hc-day { padding: 4px; }
-    .hc-bar { padding: 4px; font-size: 11px; }
+    .hc-bar { padding: 4px; }
   }
-  @media (max-width: 720px) {
-    margin-top: 12px;
-    padding: 14px 10px;
-    border-radius: 14px;
-    header { flex-wrap: wrap; }
-    h1 { font-size: 22px; }
-    h2 { font-size: 17px; }
-    button { padding: 6px 10px; }
-    .hc-countries {
-      margin-top: 14px;
-      padding-bottom: 14px;
-      gap: 6px;
-      label, .hc-more { padding: 6px 8px; }
-    }
-    .hc-week { padding: 8px 0; font-size: 12px; }
-    .hc-day { gap: 4px; min-height: 64px; align-items: center; padding: 6px 1px; }
+  @media (max-width: 760px) {
+    .hc-toolbar { padding: 12px; }
+    .hc-toolbar h2 { font-size: 17px; }
+    .hc-countries { margin-bottom: 16px; }
+    label, button:not(.hc-day) { padding: 6px 10px; }
+    .hc-week { font-size: 13px; }
+    .hc-day { min-height: 64px; align-items: center; padding: 6px 1px; }
     .hc-bars { display: flex; gap: 3px; align-items: center; justify-content: center; flex-wrap: wrap; }
-    .hc-bar { width: 7px; height: 7px; padding: 0; background: var(--country); border: 0; }
-    .hc-bar > * { display: none; }
-    .hc-extra { font-size: 10px; }
+    .hc-bar { width: 10px; height: 10px; padding: 0; background: var(--country); border: 1px solid var(--muted); }
+    .hc-bar > strong, .hc-bar > span { display: none; }
+    .hc-zone { font-size: 13px; }
   }
 }

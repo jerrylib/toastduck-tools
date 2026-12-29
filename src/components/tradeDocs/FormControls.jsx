@@ -1,7 +1,9 @@
+import { Icon } from '../ToolUI'
 import { useState } from 'react'
 
 export function Field({
   label,
+  english,
   value,
   onChange,
   type = 'text',
@@ -21,7 +23,7 @@ export function Field({
 
   return (
     <label className={`td-field${wide ? ' td-field--wide' : ''}${disabled ? ' td-field--disabled' : ''}`}>
-      <span className="td-field-label">{label}</span>
+      <span className="td-field-label">{label} {english && <small lang="en">{english}</small>}</span>
       {options ? (
         <select {...common}>
           {options.map((option) => (
@@ -38,15 +40,16 @@ export function Field({
   )
 }
 
-export function Section({ title, subtitle = '', action = null, children, defaultOpen = true }) {
+export function Section({ number, title, subtitle = '', action = null, children, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
     <section className="td-section">
       <div className="td-section-head">
         <button type="button" className="td-section-toggle" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
-          <span className={`td-caret${open ? ' is-open' : ''}`}>▾</span>
+          <span className="td-index">{number}</span>
           <span className="td-section-title">{title}</span>
           {subtitle ? <small className="td-section-sub">{subtitle}</small> : null}
+          <Icon name="down" />
         </button>
         {action}
       </div>

@@ -1,3 +1,5 @@
+import { Icon, ToolHeader } from '../components/ToolUI'
+import './Home.css'
 import { useEffect, useMemo, useState } from 'react'
 import { DEFAULT_CODES, findCountries, getCountry } from '../lib/countries'
 
@@ -24,12 +26,6 @@ function writeSavedCodes(codes) {
   } catch {
     // 隐私模式下 localStorage 可能不可写，忽略即可，不影响本次浏览
   }
-}
-
-// 从 ISO 两位码生成本地国旗 emoji；不支持国旗的系统会退化成两位字母
-function flagEmoji(iso) {
-  if (!/^[A-Z]{2}$/.test(iso)) return iso
-  return iso.replace(/[A-Z]/g, (ch) => String.fromCodePoint(127397 + ch.charCodeAt(0)))
 }
 
 function readParts(date, tz) {
@@ -71,10 +67,12 @@ function formatDateLabel(date, tz) {
 }
 
 function phaseOf(hour) {
-  if (hour >= 5 && hour < 11) return { label: '早晨', icon: '🌅' }
-  if (hour >= 11 && hour < 17) return { label: '白天', icon: '☀️' }
-  if (hour >= 17 && hour < 20) return { label: '傍晚', icon: '🌆' }
-  return { label: '夜晚', icon: '🌙' }
+  if (hour >= 5 && hour < 11) return '早晨'
+  if (hour >= 11 && hour < 12) return '上午'
+  if (hour === 12) return '中午'
+  if (hour >= 13 && hour < 17) return '下午'
+  if (hour >= 17 && hour < 20) return '傍晚'
+  return '夜晚'
 }
 
 function formatOffset(minutes) {
@@ -87,12 +85,12 @@ function formatOffset(minutes) {
 
 function formatBeijingDiff(cityOffset, bjOffset) {
   const diff = cityOffset - bjOffset
-  if (diff === 0) return '比北京 0h'
-  const sign = diff > 0 ? '+' : '-'
+  if (diff === 0) return '与北京同一时间'
+  const sign = diff > 0 ? '快' : '慢'
   const abs = Math.abs(diff)
   const h = Math.floor(abs / 60)
   const m = abs % 60
-  return `比北京 ${sign}${h}h${m ? ` ${m}m` : ''}`
+  return `${sign} ${h ? `${h} 小时` : ''}${m ? ` ${m} 分` : ''}`
 }
 
 function pad(n) {
@@ -137,7 +135,6 @@ function Home() {
         diff: formatBeijingDiff(parts.offset, bjOffset),
         dateLabel: formatDateLabel(time, country.tz),
         clock: `${pad(parts.hour)}:${pad(parts.minute)}:${pad(parts.second)}`,
-        secondPercent: (parts.second / 60) * 100,
         isHome: country.iso === 'CN',
       }
     })
@@ -199,41 +196,32 @@ function Home() {
   }
 
   return (
-    <div className="page clock-page">
-      <div className="time-toolbar">
-        <div className="time-toolbar-text">
-          <h2>各国时间</h2>
-          <p className="time-hint">
-            查看世界各国的当前时间、日期与时区，轻松掌握全球时间动态；输入国际电话区号（中国 86、孟加拉 880）、国家名、首都名、拼音或英文名可自行增删。
-          </p>
-        </div>
+    <main className="tool clock-page">
+      <ToolHeader title="时区时间" caption="WORLD CLOCK">
         <form className="time-search" onSubmit={handleSubmit}>
-          <div className="search-box">
-            <svg className="search-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" />
-              <path d="M16.5 16.5 21 21" />
-            </svg>
+          <label className="search-box">
+            <Icon name="search" />
             <input
-              type="text"
+              type="search"
               value={keyword}
               onChange={handleKeywordChange}
-              placeholder="区号 / 国家名"
-              aria-label="输入国际电话区号、国家名或拼音"
+              placeholder="区号、国家名或首都"
+              aria-label="搜索区号、国家名、首都或拼音"
               autoComplete="off"
             />
-          </div>
-          <button type="submit">添加</button>
+          </label>
+          <button type="submit" className="btn primary"><Icon name="plus" />添加国家</button>
         </form>
-      </div>
+      </ToolHeader>
 
-      {error && <p className="time-error" role="alert">{error}</p>}
+      {error && <p role="alert" className="error">{error}</p>}
 
       {suggestions.length > 0 && (
-        <div className="time-candidates">
+        <div className="time-candidates panel">
           <p className="time-hint">匹配到 {matches.length} 个，点一个添加：</p>
           <div className="candidate-list">
             {suggestions.map((country) => (
-              <button key={country.iso} type="button" onClick={() => addCountry(country)}>
+              <button key={country.iso} className="btn" type="button" onClick={() => addCountry(country)}>
                 {country.name}
                 <span>
                   {country.capital} · +{country.dial}
@@ -246,62 +234,41 @@ function Home() {
 
       {rows.length > 0 ? (
         <div className="world-time">
-          {rows.map((row, index) => (
-            <div
-              key={row.country.iso}
-              className={`time-card${row.isHome ? ' home' : ''} ${row.isDay ? 'day' : 'night'}`}
-              style={{ animationDelay: `${Math.min(index, 11) * 60}ms` }}
-              aria-label={`${row.country.name} ${row.country.capital} ${row.clock}`}
-            >
-              <button
-                type="button"
-                className="time-remove"
-                title={`删除 ${row.country.name}`}
-                aria-label={`删除 ${row.country.name}`}
-                onClick={() => removeCountry(row.country)}
-              >
-                ×
-              </button>
-
+          {rows.map((row) => (
+            <article key={row.country.iso} className={`panel time-card${row.isHome ? ' home' : ''}`}>
               <div className="card-top">
-                <div className="card-identity">
-                  <span className="flag-badge" role="img" aria-label={`${row.country.name} 国旗`}>
-                    {flagEmoji(row.country.iso)}
-                  </span>
-                  <div className="identity-text">
-                    <h3>{row.country.name}</h3>
-                    <p className="sub">首都 · {row.country.capital}</p>
-                  </div>
-                </div>
-                <span className="capital-side">{row.country.capital}</span>
+                <span className="country-code">{row.country.iso}</span>
+                <h2>{row.country.capital}</h2>
+                <button className="time-remove" aria-label={`删除${row.country.name}`}
+                  onClick={() => removeCountry(row.country)}>
+                  <Icon name="x" />
+                </button>
               </div>
-
-              <p className="clock">{row.clock}</p>
-              <p className="date">{row.dateLabel}</p>
-
-              <div className="chips">
-                <span className="chip">
-                  {row.phase.icon} {row.phase.label}
-                </span>
-                <span className="chip">{row.offsetLabel}</span>
-                <span className="chip">{row.diff}</span>
+              <time dateTime={row.clock} className="clock">
+                {row.clock.slice(0, 5)}<span>{row.clock.slice(5)}</span>
+              </time>
+              <div className="time-detail">
+                <span title={row.dateLabel}>{row.dateLabel.replace(/^\d+年/, '').replace('星期', '周')}</span>
+                <span><Icon name={row.isDay ? 'sun' : 'moon'} /> {row.phase}</span>
               </div>
-
-              <div className="sec-bar" aria-hidden="true">
-                <i style={{ width: `${row.secondPercent}%` }} />
+              <div className="time-detail time-offset">
+                <span>{row.country.name} · {row.offsetLabel}</span>
+                <span>{row.isHome ? '北京时间' : row.diff}</span>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       ) : (
-        <div className="time-empty">
+        <div className="time-empty panel">
           <p>还没有添加国家。</p>
-          <button type="button" onClick={() => updateCodes(DEFAULT_CODES)}>
-            恢复默认国家
-          </button>
+          <button className="btn" onClick={() => updateCodes(DEFAULT_CODES)}>恢复默认国家</button>
         </div>
       )}
-    </div>
+      <footer className="tool-footer">
+        <span><Icon name="clock" />北京时间 {formatDateLabel(time, BEIJING_TZ)}</span>
+        <span>已添加 {rows.length} 个地区</span>
+      </footer>
+    </main>
   )
 }
 

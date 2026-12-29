@@ -1,3 +1,4 @@
+import { Icon, ToolHeader } from '../components/ToolUI'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { findCountries, getCountry } from '../lib/countries.js'
 import {
@@ -68,6 +69,7 @@ function CountryPicker({ codes, onChange }) {
       <label key={iso} style={color(iso)}>
         <input type="checkbox" checked={checked}
           onChange={() => onChange(checked ? codes.filter(c => c !== iso) : [...codes, iso])} />
+        {checked && <Icon name="tick" />}
         {getCountry(iso).name}
       </label>
     )
@@ -76,7 +78,8 @@ function CountryPicker({ codes, onChange }) {
   return (
     <div className="hc-countries">
       {[...new Set([...favorites, ...codes])].map(checkbox)}
-      <button className="hc-more" onClick={() => dialog.current.showModal()}>＋ 更多国家</button>
+      <button className="hc-more" onClick={() => dialog.current.showModal()}><Icon name="plus" />更多国家</button>
+      <span className="hc-count">已选 {codes.length} 个国家和地区</span>
       <dialog ref={dialog} onClose={() => setQuery('')} aria-label="选择国家和地区">
         <div className="hc-row">
           <h3>国家和地区 · 已选 {codes.length}</h3>
@@ -169,29 +172,12 @@ export default function HolidayCalendar() {
 
   const go = delta => setMonth(isoDate(Date.UTC(year, number - 1 + delta, 1)).slice(0, 7))
   return (
-    <main className="holiday-calendar">
-      <header className="hc-row">
-        <div>
-          <h1>节假日历</h1>
-          <p>各国公共假日与补休，按首都当地日期换算。点击假日查看详情。</p>
-        </div>
-        <span className="hc-zone">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" /><path d="M12 6v6l4 2" />
-          </svg>
-          北京时间 UTC+8
-        </span>
-      </header>
+    <main className="tool holiday-calendar">
+      <ToolHeader title="节假日历" caption="HOLIDAY CALENDAR">
+        <span className="hc-zone"><Icon name="clock" />北京时间 UTC+8</span>
+      </ToolHeader>
       <CountryPicker codes={codes} onChange={choose} />
       {saveError && <p role="alert">浏览器无法保存选择，本次浏览仍可使用。</p>}
-      <div className="hc-row hc-toolbar">
-        <h2 aria-live="polite">{year} 年 {number} 月</h2>
-        <div>
-          <button aria-label="上个月" disabled={month === '2000-01'} onClick={() => go(-1)}>‹</button>
-          <button onClick={() => setMonth(beijingToday().slice(0, 7))}>今天</button>
-          <button aria-label="下个月" disabled={month === '2099-12'} onClick={() => go(1)}>›</button>
-        </div>
-      </div>
       <div role="status">
         {codes.some(iso => regionalCodes.includes(iso)) && (
           <p>{hasAnnualData(year)
@@ -206,8 +192,18 @@ export default function HolidayCalendar() {
         </p>}
         {!!codes.length && !pending && !missing.length && !Object.keys(events).length && <p>所选国家和地区本月没有收录的公共假日。</p>}
       </div>
-      <CalendarGrid month={month} today={today} events={events} />
-      <footer>跨日假期按北京时间分段显示。数据来自内置假日安排、holiday-cn 和 Nager.Date，临时调整以当地公告为准。</footer>
+      <div className="panel hc-panel">
+        <div className="hc-row hc-toolbar">
+          <h2 aria-live="polite">{year} 年 {number} 月</h2>
+          <div>
+            <button aria-label="上个月" disabled={month === '2000-01'} onClick={() => go(-1)}><Icon name="left" /></button>
+            <button onClick={() => setMonth(beijingToday().slice(0, 7))}>今天</button>
+            <button aria-label="下个月" disabled={month === '2099-12'} onClick={() => go(1)}><Icon name="right" /></button>
+          </div>
+        </div>
+        <CalendarGrid month={month} today={today} events={events} />
+      </div>
+      <footer className="tool-footer"><span><Icon name="info" />跨日假期按北京时间分段显示，点击假日查看详情。</span><span>数据来自内置假日安排、holiday-cn 和 Nager.Date，临时调整以当地公告为准。</span></footer>
     </main>
   )
 }
