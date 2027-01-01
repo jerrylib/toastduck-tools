@@ -2,6 +2,7 @@
 import { PDFDocument } from 'pdf-lib'
 import JSZip from 'jszip'
 import { orderFolderName } from '../model.js'
+import { exportableOrder, paymentOptions, paymentQr, readQrImage } from '../payment.js'
 import { buildProformaInvoice } from './docs/proformaInvoice.js'
 import { buildCommercialInvoice } from './docs/commercialInvoice.js'
 import { buildPackingList } from './docs/packingList.js'
@@ -62,9 +63,14 @@ export async function buildOrderZip(order, docs) {
   docs.forEach((doc) => {
     orderFolder.file(doc.fileName, doc.bytes)
   })
+  if (paymentOptions(order.meta.paymentTerms).length) {
+    const qr = paymentQr(order.meta)
+    const bytes = await readQrImage(qr)
+    orderFolder.file(qr.name, bytes)
+  }
   zip.file(
     `${folder}/order-data.json`,
-    JSON.stringify(order, null, 2),
+    JSON.stringify(exportableOrder(order), null, 2),
   )
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })
 }

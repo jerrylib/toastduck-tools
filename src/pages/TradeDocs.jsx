@@ -14,8 +14,11 @@ import {
   normalizeOrder,
   orderFolderName,
   sampleOrder,
+  setBaseNo,
+  setDocumentNo,
 } from '../lib/tradeDocs/model'
 import { computeTotals } from '../lib/tradeDocs/calc'
+import { exportableOrder, paymentOptions, paymentQr } from '../lib/tradeDocs/payment'
 import { validateOrder } from '../lib/tradeDocs/validate'
 import { amountInWords } from '../lib/tradeDocs/amountWords'
 import { amount, todayISO, volume, weight } from '../lib/tradeDocs/format'
@@ -25,6 +28,13 @@ import { ItemsEditor, PackagesEditor } from '../components/tradeDocs/Editors'
 import './TradeDocs.css'
 
 const STORAGE_KEY = 'toastduck.tradeDocs.order.v1'
+const numberFields = [
+  ['orderNo', '订单编号', 'Order Number'],
+  ['contractNo', '合同编号', 'Contract Number'],
+  ['piNo', '形式发票编号', 'PI Number'],
+  ['invoiceNo', '商业发票编号', 'Invoice Number'],
+  ['packingListNo', '装箱单编号', 'Packing List No.'],
+]
 const documentNames = {
   pi: '形式发票', ci: '商业发票', pl: '装箱单',
   sc: '销售合同', co: '原产地证草稿', si: '装运指示',
@@ -54,6 +64,9 @@ function TradeDocs() {
   const validation = useMemo(() => validateOrder(order, totals), [order, totals])
   const orderSignature = useMemo(() => JSON.stringify(order), [order])
   const currency = order.meta.currency
+  const qrOptions = paymentOptions(order.meta.paymentTerms)
+  const selectedQr = paymentQr(order.meta)
+  const usesQr = qrOptions.length > 0
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -73,6 +86,12 @@ function TradeDocs() {
 
   const update = (group, key, value) =>
     setOrder((prev) => ({ ...prev, [group]: { ...prev[group], [key]: value } }))
+
+  const updateBaseNo = (value) =>
+    setOrder((prev) => ({ ...prev, meta: setBaseNo(prev.meta, value) }))
+
+  const updateDocumentNo = (key, value) =>
+    setOrder((prev) => ({ ...prev, meta: setDocumentNo(prev.meta, key, value) }))
 
   const updateSetting = (key, value) =>
     setOrder((prev) => ({ ...prev, settings: { ...prev.settings, [key]: value } }))
@@ -153,7 +172,7 @@ function TradeDocs() {
   }
 
   const handleExportJson = () => {
-    const blob = new Blob([JSON.stringify(order, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify(exportableOrder(order), null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     handleDownload(url, `${orderFolderName(order)}.json`)
     setTimeout(() => URL.revokeObjectURL(url), 4000)
@@ -227,11 +246,26 @@ function TradeDocs() {
         <main className="td-main">
           <Section number="01" defaultOpen title="基本订单信息" subtitle="Order Information">
             <Grid columns={3}>
-              <Field label="订单编号" english="Order Number" value={order.meta.orderNo} onChange={(v) => update('meta', 'orderNo', v)} placeholder="Order-2026-001" />
-              <Field label="合同编号" english="Contract Number" value={order.meta.contractNo} onChange={(v) => update('meta', 'contractNo', v)} />
-              <Field label="形式发票编号" english="PI Number" value={order.meta.piNo} onChange={(v) => update('meta', 'piNo', v)} />
-              <Field label="商业发票编号" english="Invoice Number" value={order.meta.invoiceNo} onChange={(v) => update('meta', 'invoiceNo', v)} />
-              <Field label="装箱单编号" english="Packing List No." value={order.meta.packingListNo} onChange={(v) => update('meta', 'packingListNo', v)} />
+              <Field
+                label="主编号" english="Base Number" wide
+                value={order.meta.baseNo} onChange={updateBaseNo}
+                placeholder="例如 2026-001"
+                hint="只填一次，下方五个编号自动添加前缀。单独修改的编号将停止联动。"
+              />
+              {numberFields.map(([key, label, english]) => (
+                <div className="td-number-field" key={key}>
+                  <Field label={label} english={english} value={order.meta[key]} onChange={(v) => updateDocumentNo(key, v)} />
+                  {order.meta.manualNumbers.includes(key) && (
+                    <div className="td-field-hint">
+                      已单独填写
+                      <button
+                        type="button" className="td-link-btn" aria-label={`恢复${label}联动`}
+                        onClick={() => updateDocumentNo(key)}
+                      >恢复联动</button>
+                    </div>
+                  )}
+                </div>
+              ))}
               <Field label="交易币种" english="Currency" value={order.meta.currency} onChange={(v) => update('meta', 'currency', v)} options={CURRENCIES} />
               <Field label="订单日期" english="Order Date" type="date" value={order.meta.orderDate} onChange={(v) => update('meta', 'orderDate', v)} />
               <Field label="发票日期" english="Invoice Date" type="date" value={order.meta.invoiceDate} onChange={(v) => update('meta', 'invoiceDate', v)} />
@@ -242,6 +276,27 @@ function TradeDocs() {
               <Field label="付款方式" english="Payment Terms" value={order.meta.paymentTerms} onChange={(v) => update('meta', 'paymentTerms', v)} options={PAYMENT_TERMS} />
               <Field label="原产国" english="Country of Origin" value={order.meta.originCountry} onChange={(v) => update('meta', 'originCountry', v)} />
               <Field label="目的国" english="Country of Destination" value={order.meta.destinationCountry} onChange={(v) => update('meta', 'destinationCountry', v)} />
+              {usesQr && (
+                <fieldset className="td-qr td-field--wide">
+                  <legend className="td-field-label">收款二维码 <small>{order.meta.paymentTerms}</small></legend>
+                  <div className="td-qr-options">
+                    {qrOptions.map((qr) => (
+                      <label className="td-qr-option" key={qr.name}>
+                        <img src={qr.url.href} alt={qr.label + '收款码'} />
+                        <span>
+                          {qrOptions.length > 1 && (
+                            <input type="radio" name="alipayQr" value={qr.name}
+                              checked={selectedQr === qr} onChange={() => update('meta', 'alipayQr', qr.name)} />
+                          )}
+                          {qr.label}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  <p className="td-tip">请核对收款人。所选二维码将放入形式发票和 ZIP，导出文件不含银行资料。</p>
+                  {selectedQr && <a className="td-link-btn" href={selectedQr.url.href} download={selectedQr.name}>下载收款码原图</a>}
+                </fieldset>
+              )}
             </Grid>
             <div className="td-inline-actions">
               <button type="button" className="td-btn td-btn--ghost" onClick={fillToday}>填入今天日期</button>
@@ -255,12 +310,16 @@ function TradeDocs() {
               <Field label="电话" english="Telephone" value={order.exporter.telephone} onChange={(v) => update('exporter', 'telephone', v)} />
               <Field label="邮箱" english="Email" value={order.exporter.email} onChange={(v) => update('exporter', 'email', v)} />
               <Field label="税号" english="Tax ID / Reg. No." value={order.exporter.taxId} onChange={(v) => update('exporter', 'taxId', v)} />
-              <Field label="银行名称" english="Bank Name" value={order.exporter.bankName} onChange={(v) => update('exporter', 'bankName', v)} />
+              {!usesQr && <Field label="银行名称" english="Bank Name" value={order.exporter.bankName} onChange={(v) => update('exporter', 'bankName', v)} />}
               <Field label="公司地址" english="Company Address" type="textarea" rows={2} value={order.exporter.address} onChange={(v) => update('exporter', 'address', v)} wide />
-              <Field label="账户名" english="Account Name" value={order.exporter.accountName} onChange={(v) => update('exporter', 'accountName', v)} />
-              <Field label="账号" english="Account No. / IBAN" value={order.exporter.accountNumber} onChange={(v) => update('exporter', 'accountNumber', v)} />
-              <Field label="SWIFT / BIC" value={order.exporter.swift} onChange={(v) => update('exporter', 'swift', v)} />
-              <Field label="银行地址" english="Bank Address" value={order.exporter.bankAddress} onChange={(v) => update('exporter', 'bankAddress', v)} wide />
+              {!usesQr && (
+                <>
+                  <Field label="账户名" english="Account Name" value={order.exporter.accountName} onChange={(v) => update('exporter', 'accountName', v)} />
+                  <Field label="账号" english="Account No. / IBAN" value={order.exporter.accountNumber} onChange={(v) => update('exporter', 'accountNumber', v)} />
+                  <Field label="SWIFT / BIC" value={order.exporter.swift} onChange={(v) => update('exporter', 'swift', v)} />
+                  <Field label="银行地址" english="Bank Address" value={order.exporter.bankAddress} onChange={(v) => update('exporter', 'bankAddress', v)} wide />
+                </>
+              )}
             </Grid>
           </Section>
 
@@ -341,9 +400,9 @@ function TradeDocs() {
             />
           </Section>
 
-          <Section number="05" title="物流与运输">
+          <Section number="05" title="物流与运输" subtitle="选填">
             <Grid columns={2}>
-              <Field label="运输方式" english="Shipping Method" value={order.logistics.method} onChange={(v) => update('logistics', 'method', v)} options={SHIPPING_METHODS} />
+              <Field label="运输方式" english="Shipping Method" value={order.logistics.method} onChange={(v) => update('logistics', 'method', v)} options={SHIPPING_METHODS} placeholder="未填写" />
               <Field label="起运港" english="Port of Loading" value={order.logistics.portOfLoading} onChange={(v) => update('logistics', 'portOfLoading', v)} />
               <Field label="卸货港" english="Port of Discharge" value={order.logistics.portOfDischarge} onChange={(v) => update('logistics', 'portOfDischarge', v)} />
               <Field label="收货地" english="Place of Receipt" value={order.logistics.placeOfReceipt} onChange={(v) => update('logistics', 'placeOfReceipt', v)} />
@@ -356,9 +415,9 @@ function TradeDocs() {
               <Field label="货代" english="Forwarding Agent" value={order.logistics.forwarder} onChange={(v) => update('logistics', 'forwarder', v)} />
               <Field label="箱号" english="Container No." value={order.logistics.containerNo} onChange={(v) => update('logistics', 'containerNo', v)} />
               <Field label="铅封号" english="Seal No." value={order.logistics.sealNo} onChange={(v) => update('logistics', 'sealNo', v)} />
-              <Field label="包装类型" english="Package Type" value={order.logistics.packageType} onChange={(v) => update('logistics', 'packageType', v)} options={PACKAGE_TYPES} />
+              <Field label="包装类型" english="Package Type" value={order.logistics.packageType} onChange={(v) => update('logistics', 'packageType', v)} options={PACKAGE_TYPES} placeholder="未填写" />
               <Field label="提单类型" english="B/L Type" value={order.logistics.blType} onChange={(v) => update('logistics', 'blType', v)} />
-              <Field label="运费条款" english="Freight Terms" value={order.logistics.freightTerms} onChange={(v) => update('logistics', 'freightTerms', v)} options={['Prepaid', 'Collect']} />
+              <Field label="运费条款" english="Freight Terms" value={order.logistics.freightTerms} onChange={(v) => update('logistics', 'freightTerms', v)} options={['Prepaid', 'Collect']} placeholder="未填写" />
             </Grid>
             <Grid columns={1}>
               <Field label="唛头" english="Shipping Marks" type="textarea" rows={3} value={order.logistics.shippingMarks} onChange={(v) => update('logistics', 'shippingMarks', v)} />
@@ -487,9 +546,10 @@ function TradeDocs() {
             ) : null}
             {notice ? <p className="td-tip td-tip--warn">{notice}</p> : null}
 
-            {outputs ? (
+            {stale ? (
+              <p className="td-tip td-tip--warn">订单已修改，请重新生成后再预览或下载。</p>
+            ) : outputs ? (
               <>
-                {stale ? <p className="td-tip td-tip--warn">订单已修改，当前文件基于旧数据，请重新生成。</p> : null}
                 <ul className="td-output-list">
                   {outputs.docs.map((doc, index) => (
                     <li key={doc.key}>

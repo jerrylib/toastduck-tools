@@ -60,14 +60,16 @@ export async function buildCertificateOfOrigin(order, totals) {
     lines: [consigneeLines(order)[0], consigneeLines(order)[1], notifyLines(order)[0] ? `Notify: ${notifyLines(order)[0]}` : ''],
   }) - gap
 
-  const transportLine = [
+  const route = [
     logistics.method ? `By ${String(logistics.method).toLowerCase()}` : '',
     logistics.portOfLoading && `from ${logistics.portOfLoading}`,
     logistics.portOfDischarge && `to ${logistics.portOfDischarge}`,
-    logistics.vessel && `| Vessel ${logistics.vessel}`,
-    logistics.voyage && `Voyage ${logistics.voyage}`,
-    logistics.etd && `| ETD ${fmtDate(logistics.etd)}`,
   ].filter(Boolean).join(' ')
+  const vessel = [
+    logistics.vessel && `Vessel ${logistics.vessel}`,
+    logistics.voyage && `Voyage ${logistics.voyage}`,
+  ].filter(Boolean).join(' ')
+  const transportLine = [route, vessel, logistics.etd && `ETD ${fmtDate(logistics.etd)}`].filter(Boolean).join(' | ')
 
   fillBox(doc, {
     x: doc.margin, yTop: top, width: half, height: 50,
@@ -88,7 +90,7 @@ export async function buildCertificateOfOrigin(order, totals) {
   fillBox(doc, {
     x: doc.margin, yTop: top, width: marksWidth, height: 86,
     label: '5. MARKS AND NUMBERS',
-    lines: [order.logistics.shippingMarks || 'N/M'],
+    lines: [logistics.shippingMarks],
   })
   fillBox(doc, {
     x: doc.margin + marksWidth + gap, yTop: top, width: descriptionWidth, height: 86,
@@ -103,7 +105,8 @@ export async function buildCertificateOfOrigin(order, totals) {
   fillBox(doc, {
     x: doc.right - hsWidth, yTop: top, width: hsWidth, height: 86,
     label: '7. HS CODE',
-    lines: totals.items.map((item) => item.hsCode),
+    // 保留未填编码的商品位置，避免后续编码被提前显示。
+    lines: totals.items.map((item) => String(item.hsCode ?? '').trim() || '-'),
     size: 8,
   })
   top -= 86 + gap
@@ -161,7 +164,8 @@ export async function buildCertificateOfOrigin(order, totals) {
     }
   })
   doc.text('Place and date:', declX + 5, declBottom + 38, { size: 7, color: MUTED })
-  doc.text(`${order.logistics.portOfLoading || ''}, ${fmtDate(order.meta.invoiceDate)}`, declX + 66, declBottom + 38, { size: 7.2 })
+  const placeAndDate = [logistics.portOfLoading, fmtDate(order.meta.invoiceDate)].filter(Boolean).join(', ')
+  doc.text(placeAndDate, declX + 66, declBottom + 38, { size: 7.2 })
   doc.hline(declBottom + 26, { x: declX + 5, width: declWidth - 10 })
   doc.text('Signature and stamp of authorized signatory', declX + 5, declBottom + 14, { size: 6.4, color: MUTED })
 

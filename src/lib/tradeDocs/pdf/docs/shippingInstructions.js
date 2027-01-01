@@ -3,7 +3,6 @@ import { fmtDate, volume, weight } from '../../format.js'
 import {
   letterhead,
   partiesRow,
-  partyLines,
   exporterLines,
   consigneeLines,
   notifyLines,
@@ -36,10 +35,9 @@ export async function buildShippingInstructions(order, totals) {
 
   partiesRow(doc, [
     { title: 'NOTIFY PARTY', lines: notifyLines(order) },
-    { title: 'FORWARDING AGENT', lines: partyLines({ companyName: order.logistics.forwarder, address: '' }) },
-  ])
+    order.logistics.forwarder && { title: 'FORWARDING AGENT', lines: [order.logistics.forwarder] },
+  ].filter(Boolean))
 
-  sectionHeading(doc, 'ROUTING AND VESSEL', 115)
   kvList(doc, [
     ['Vessel / Flight', order.logistics.vessel],
     ['Voyage No.', order.logistics.voyage],
@@ -49,7 +47,7 @@ export async function buildShippingInstructions(order, totals) {
     ['Place of Delivery', order.logistics.placeOfDelivery],
     ['ETD', fmtDate(order.logistics.etd)],
     ['ETA', fmtDate(order.logistics.eta)],
-  ], { labelWidth: 110, size: 7.8 })
+  ], { heading: 'ROUTING AND VESSEL', labelWidth: 110, size: 7.8 })
 
   sectionHeading(doc, 'CARGO DETAILS', 55)
   doc.table({
@@ -62,14 +60,14 @@ export async function buildShippingInstructions(order, totals) {
     ],
     rows: totals.packages.length
       ? totals.packages.map((pkg) => [
-        order.logistics.shippingMarks || 'N/M',
+        order.logistics.shippingMarks || '',
         packageText(pkg.cartons, pkg.packageType || order.logistics.packageType),
         `${pkg.description || ''}${pkg.sku ? ` (SKU ${pkg.sku})` : ''}`,
         weight(pkg.grossWeight),
         volume(pkg.cbm),
       ])
       : totals.items.map((item) => [
-        order.logistics.shippingMarks || 'N/M',
+        order.logistics.shippingMarks || '',
         '',
         `${item.name}${item.sku ? ` (SKU ${item.sku})` : ''}`,
         '',
@@ -83,14 +81,13 @@ export async function buildShippingInstructions(order, totals) {
     { label: 'Total Measurement (CBM)', value: volume(totals.totalCbm), bold: true, rule: true },
   ], { width: 230 })
 
-  sectionHeading(doc, 'CONTAINER AND FREIGHT', 85)
   kvList(doc, [
     ['Container No.', order.logistics.containerNo],
     ['Seal No.', order.logistics.sealNo],
     ['Freight Terms', order.logistics.freightTerms],
     ['B/L Type', order.logistics.blType],
     ['Shipping Method', order.logistics.method],
-  ], { labelWidth: 110, size: 7.8 })
+  ], { heading: 'CONTAINER AND FREIGHT', labelWidth: 110, size: 7.8 })
 
   if (order.logistics.specialInstructions || order.logistics.shippingMarks) {
     sectionHeading(doc, 'SPECIAL INSTRUCTIONS', 60)

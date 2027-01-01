@@ -1,5 +1,7 @@
 {
   "meta": {
+    "manualNumbers": [],
+    "baseNo": "2026-001",
     "orderNo": "Order-2026-001",
     "contractNo": "SC-2026-001",
     "piNo": "PI-2026-001",
@@ -18,15 +20,15 @@
     "destinationCountry": "Sweden"
   },
   "exporter": {
-    "companyName": "Toastduck Trading Co., Ltd.",
+    "companyName": "Toastduck International Business Co., Limited",
+    "contactPerson": "Ferris Lee",
+    "telephone": "+86 176 0501 0609",
+    "email": "ferrislee2024@163.com",
     "address": "Room 1808, Building B, Jinrong Street 66, Fuzhou 350001, Fujian, China",
-    "contactPerson": "Mr. Chen Wei",
-    "telephone": "+86 591 8765 4321",
-    "email": "sales@toastduck.example",
     "taxId": "91350100MA2XXXXXXX",
     "bankName": "Bank of China, Fuzhou Branch",
     "bankAddress": "No. 136 Wusi Road, Fuzhou 350003, Fujian, China",
-    "accountName": "Toastduck Trading Co., Ltd.",
+    "accountName": "Toastduck International Business Co., Limited",
     "accountNumber": "4567 8901 2345 6789",
     "swift": "BKCHCNBJ73F"
   },
@@ -154,9 +156,9 @@
   "settings": {
     "logoDataUrl": "",
     "logoFileName": "",
-    "footerText": "Toastduck Trading Co., Ltd.  |  sales@toastduck.example  |  +86 591 8765 4321",
+    "footerText": "Toastduck International Business Co., Limited  |  ferrislee2024@163.com  |  +86 176 0501 0609",
     "coFormType": "CO (General)",
     "issuingAuthority": "China Council for the Promotion of International Trade (CCPIT), Fujian Sub-Council",
-    "authorizedSignatory": "Chen Wei"
+    "authorizedSignatory": "Ferris Lee"
   }
 }

@@ -53,6 +53,25 @@
 .td-field-label { font-weight: bold; font-size: 14px; }
 .td-field-label small, .td-field-hint { font-size: 12px; font-weight: normal; color: var(--muted); }
 .td-field-label small { margin-left: 3px; }
+.td-number-field { min-width: 0; }
+.td-number-field .td-link-btn { margin-left: 10px; min-height: 32px; }
+.td-qr { min-width: 0; padding: 14px 0 0; border: 0; border-top: 1px dashed var(--line); font-size: 14px; }
+.td-qr legend { padding-right: 12px; }
+.td-qr-options { display: flex; gap: 12px; }
+.td-qr-option {
+  width: min(180px, 100%);
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+.td-qr-option:has(input) { cursor: pointer; }
+.td-qr-option:has(:checked) { border-color: var(--ink); background: var(--highlight); }
+.td-qr-option img { display: block; width: 100%; border-radius: 6px; }
+.td-qr-option span { display: flex; justify-content: center; align-items: center; gap: 6px; padding-top: 6px; }
+.td-qr-option input { width: 16px; height: 16px; }
+.td-qr .td-link-btn { display: inline-flex; align-items: center; }
 .td-field :is(input, select, textarea) {
   width: 100%;
   padding: 8px 11px;
