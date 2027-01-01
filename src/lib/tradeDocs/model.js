@@ -8,12 +8,50 @@ export const uid = () => {
 
 export const CURRENCIES = ['USD', 'EUR', 'GBP', 'CNY', 'JPY', 'AUD', 'CAD', 'HKD']
 export const INCOTERMS = ['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP']
-export const PAYMENT_TERMS = ['T/T', 'L/C', 'D/P', 'D/A', 'PayPal', 'Western Union']
+export const PAYMENT_TERMS = ['T/T', 'L/C', 'D/P', 'D/A', 'PayPal', 'Western Union', 'Alipay', 'WeChat']
 export const SHIPPING_METHODS = ['Sea', 'Air', 'Express', 'Rail', 'Road']
 export const PACKAGE_TYPES = ['Carton', 'Wooden Case', 'Pallet', 'Bag', 'Drum', 'Crate']
 export const UNITS = ['PCS', 'SET', 'PAIR', 'CTN', 'KG', 'M', 'M2', 'ROLL']
 
 export const CO_FORM_TYPES = ['CO (General)', 'FORM E', 'FORM A']
+
+const NUMBER_PREFIXES = {
+  orderNo: 'Order-',
+  contractNo: 'SC-',
+  piNo: 'PI-',
+  invoiceNo: 'INV-',
+  packingListNo: 'PL-',
+}
+
+const documentNo = (key, baseNo) => baseNo.trim() ? NUMBER_PREFIXES[key] + baseNo.trim() : ''
+
+export function setBaseNo(meta, baseNo) {
+  const next = { ...meta, baseNo }
+  for (const key of Object.keys(NUMBER_PREFIXES)) {
+    if (!meta.manualNumbers.includes(key)) next[key] = documentNo(key, baseNo)
+  }
+  return next
+}
+
+// 省略 value 表示恢复联动。手动清空也算独立编辑。
+export function setDocumentNo(meta, key, value) {
+  const manualNumbers = meta.manualNumbers.filter((name) => name !== key)
+  if (value !== undefined) manualNumbers.push(key)
+  return { ...meta, manualNumbers, [key]: value ?? documentNo(key, meta.baseNo) }
+}
+
+function normalizeNumbers(meta, rawMeta) {
+  // 旧订单只从标准订单号推断主编号，不改写任何已有单号。
+  const orderNo = String(meta.orderNo ?? '')
+  const prefix = NUMBER_PREFIXES.orderNo
+  const inferred = orderNo.startsWith(prefix) ? orderNo.slice(prefix.length) : ''
+  const baseNo = String(rawMeta?.baseNo ?? inferred)
+  const manualNumbers = Object.keys(NUMBER_PREFIXES).filter((key) =>
+    (Array.isArray(meta.manualNumbers) && meta.manualNumbers.includes(key)) ||
+    (meta[key] && meta[key] !== documentNo(key, baseNo)),
+  )
+  return { ...meta, baseNo, manualNumbers }
+}
 
 export const DEFAULT_TERMS = {
   packing:
@@ -63,6 +101,8 @@ export const emptyPackage = () => ({
 
 export const emptyOrder = () => ({
   meta: {
+    baseNo: '',
+    manualNumbers: [],
     orderNo: '',
     contractNo: '',
     piNo: '',
@@ -110,7 +150,7 @@ export const emptyOrder = () => ({
     notifyAddress: '',
   },
   logistics: {
-    method: 'Sea',
+    method: '',
     portOfLoading: '',
     portOfDischarge: '',
     placeOfReceipt: '',
@@ -124,13 +164,13 @@ export const emptyOrder = () => ({
     containerNo: '',
     sealNo: '',
     shippingMarks: '',
-    packageType: 'Carton',
+    packageType: '',
     freight: '',
     insurance: '',
     freightIncluded: false,
     insuranceIncluded: false,
-    freightTerms: 'Prepaid',
-    blType: 'Original 3/3',
+    freightTerms: '',
+    blType: '',
     specialInstructions: '',
   },
   items: [emptyItem()],
@@ -165,6 +205,7 @@ export const normalizeOrder = (raw) => {
       merged[key] = value
     }
   }
+  merged.meta = normalizeNumbers(merged.meta, raw.meta)
   return merged
 }
 
@@ -173,14 +214,17 @@ export const orderFolderName = (order) => {
   return no || 'Untitled-Order'
 }
 
+const sampleContact = {
+  companyName: 'Toastduck International Business Co., Limited',
+  contactPerson: 'Ferris Lee',
+  telephone: '+86 176 0501 0609',
+  email: 'ferrislee2024@163.com',
+}
+
 export const sampleOrder = () => ({
   ...emptyOrder(),
   meta: {
-    orderNo: 'Order-2026-001',
-    contractNo: 'SC-2026-001',
-    piNo: 'PI-2026-001',
-    invoiceNo: 'INV-2026-001',
-    packingListNo: 'PL-2026-001',
+    ...setBaseNo({ manualNumbers: [] }, '2026-001'),
     orderDate: '2026-10-08',
     invoiceDate: '2026-10-20',
     piValidityDate: '2026-11-19',
@@ -194,15 +238,12 @@ export const sampleOrder = () => ({
     destinationCountry: 'Sweden',
   },
   exporter: {
-    companyName: 'Toastduck Trading Co., Ltd.',
+    ...sampleContact,
     address: 'Room 1808, Building B, Jinrong Street 66, Fuzhou 350001, Fujian, China',
-    contactPerson: 'Mr. Chen Wei',
-    telephone: '+86 591 8765 4321',
-    email: 'sales@toastduck.example',
     taxId: '91350100MA2XXXXXXX',
     bankName: 'Bank of China, Fuzhou Branch',
     bankAddress: 'No. 136 Wusi Road, Fuzhou 350003, Fujian, China',
-    accountName: 'Toastduck Trading Co., Ltd.',
+    accountName: sampleContact.companyName,
     accountNumber: '4567 8901 2345 6789',
     swift: 'BKCHCNBJ73F',
   },
@@ -326,9 +367,9 @@ export const sampleOrder = () => ({
   ],
   settings: {
     ...emptyOrder().settings,
-    footerText: 'Toastduck Trading Co., Ltd.  |  sales@toastduck.example  |  +86 591 8765 4321',
+    footerText: [sampleContact.companyName, sampleContact.email, sampleContact.telephone].join('  |  '),
     coFormType: 'CO (General)',
     issuingAuthority: 'China Council for the Promotion of International Trade (CCPIT), Fujian Sub-Council',
-    authorizedSignatory: 'Chen Wei',
+    authorizedSignatory: sampleContact.contactPerson,
   },
 })

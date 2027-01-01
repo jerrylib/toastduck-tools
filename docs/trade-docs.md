@@ -33,7 +33,15 @@ npm run dev                                 # 本地开发
 npm run build                               # 生产构建
 node scripts/gen-sample.mjs                 # 生成 samples/Order-2026-001/ 示例单证
 node scripts/smoke-trade-docs.mjs           # 跑回归检查
+node --test scripts/trade-docs-*.test.mjs   # 检查编号联动与扫码支付
 ```
+
+## 编号与收款
+
+- 在 01 填写主编号，例如 `AB-0007`。订单、合同、形式发票、商业发票和装箱单分别添加 `Order-`、`SC-`、`PI-`、`INV-`、`PL-`，不自动添加日期。单独编辑的编号会停止联动，点击「恢复联动」即可重新跟随主编号。
+- 选择 Alipay 后默认使用支付宝 1，可切换为支付宝 2。WeChat 使用微信收款码。请核对预览中的收款人。形式发票显示所选二维码和收款人，ZIP 附带原图，页面也可单独下载。
+- 扫码支付时，02 隐藏银行字段，JSON 和 ZIP 不导出这些字段。当前订单在浏览器本地保留银行资料，切回 T/T 可继续使用。重新导入扫码支付的 JSON 时无法从中恢复银行资料。
+- 三张原图来自 `https://images.toastduck.com/`，保存在 `src/lib/tradeDocs/qr/`，随应用构建。更换文件时需检查 `payment.js` 中的裁切范围，并核对生成的二维码。
 
 ## 数据流
 

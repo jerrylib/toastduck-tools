@@ -26,6 +26,7 @@ export function Field({
       <span className="td-field-label">{label} {english && <small lang="en">{english}</small>}</span>
       {options ? (
         <select {...common}>
+          {placeholder && <option value="">{placeholder}</option>}
           {options.map((option) => (
             <option key={option} value={option}>{option}</option>
           ))}

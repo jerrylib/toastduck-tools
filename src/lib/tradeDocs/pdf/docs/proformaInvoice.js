@@ -1,6 +1,8 @@
+import { clip, endPath, popGraphicsState, pushGraphicsState, rectangle } from 'pdf-lib'
 import { createPdf, embedImage } from '../kit.js'
 import { amountInWords } from '../../amountWords.js'
 import { amount, fmtDate } from '../../format.js'
+import { paymentOptions, paymentQr, readQrImage } from '../../payment.js'
 import {
   letterhead,
   partiesRow,
@@ -93,7 +95,25 @@ export async function buildProformaInvoice(order, totals) {
 
   doc.paragraph(amountInWords(totals.invoiceTotal, currency), { size: 7.8, color: undefined, width: doc.contentWidth, gap: 10 })
 
-  if (order.exporter.bankName || order.exporter.accountNumber) {
+  if (paymentOptions(order.meta.paymentTerms).length) {
+    const qr = paymentQr(order.meta)
+    const bytes = await readQrImage(qr)
+    const image = await (qr.name.endsWith('.png') ? doc.pdf.embedPng(bytes) : doc.pdf.embedJpg(bytes))
+    const { card } = qr
+    const height = 150
+    const scale = height / card.height
+    sectionHeading(doc, `SCAN TO PAY WITH ${order.meta.paymentTerms.toUpperCase()}`, height)
+    // PDF 坐标从左下角起算。通过裁切路径保留原图分辨率。
+    doc.page.pushOperators(pushGraphicsState(), rectangle(doc.margin, doc.y - height, card.width * scale, height), clip(), endPath())
+    doc.page.drawImage(image, {
+      x: doc.margin - card.left * scale,
+      y: doc.y - (image.height - card.top) * scale,
+      ...image.scale(scale),
+    })
+    doc.page.pushOperators(popGraphicsState())
+    // 签字栏与收款码底部对齐，左右分栏，避免签字单独换页。
+    doc.y -= height - 76
+  } else if (order.exporter.bankName || order.exporter.accountNumber) {
     sectionHeading(doc, 'BANK DETAILS', 85)
     kvList(doc, [
       ['Beneficiary', order.exporter.accountName || order.exporter.companyName],

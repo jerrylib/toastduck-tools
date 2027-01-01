@@ -78,13 +78,24 @@ export function letterhead(doc, order, { title, meta = [] }) {
     textX = doc.margin + logoWidth + 12
   }
 
-  const nameWidth = Math.max(140, doc.right - 270 - textX)
-  doc.text(exporter.companyName || 'EXPORTER', textX, top - 12, { size: 12, bold: true, width: nameWidth })
+  const nameWidth = doc.right - 270 - textX
+  const company = exporter.companyName || 'EXPORTER'
+  const nameSize = Math.max(10, Math.min(12, nameWidth / doc.measure(company, 1, true)))
+  let headerY = top - 12
+  for (const line of doc.wrap(company, nameWidth, nameSize, true)) {
+    doc.text(line, textX, headerY, { size: nameSize, bold: true })
+    headerY -= nameSize + 1
+  }
   const contact = [
     exporter.telephone && `TEL ${exporter.telephone}`,
     exporter.email,
   ].filter(Boolean).join('   ')
-  if (contact) doc.text(contact, textX, top - 23, { size: 7.4, color: MUTED, width: nameWidth })
+  if (contact) {
+    for (const line of doc.wrap(contact, nameWidth, 7.4)) {
+      doc.text(line, textX, headerY, { size: 7.4, color: MUTED })
+      headerY -= 10
+    }
+  }
 
   doc.text(title, doc.right - 260, top - 16, { size: 16.5, bold: true, align: 'right', width: 260 })
 
@@ -96,7 +107,7 @@ export function letterhead(doc, order, { title, meta = [] }) {
     metaY -= 9.4
   })
 
-  const bandBottom = Math.min(top - 42, metaY - 2)
+  const bandBottom = Math.min(top - 42, metaY - 2, headerY)
   doc.hline(bandBottom)
   doc.y = bandBottom - 14
   return doc.y
@@ -136,16 +147,18 @@ export function sectionHeading(doc, label, blockHeight = 0) {
   doc.y -= 13
 }
 
-export function kvList(doc, pairs, { x = doc.margin, width = doc.contentWidth, labelWidth = 140, size = 8.1, gap = 5.5 } = {}) {
+export function kvList(doc, pairs, { heading, x = doc.margin, width = doc.contentWidth, labelWidth = 140, size = 8.1, gap = 5.5 } = {}) {
   const rows = pairs
-    .filter(([label, value]) => label && value !== undefined && value !== '')
+    .filter(([label, value]) => label && String(value ?? '').trim())
     .map(([label, value]) => ({
       label,
       lines: doc.wrap(value, Math.max(60, width - labelWidth), size),
     }))
 
+  if (!rows.length) return
   // 整块放不下就整块换页，避免只剩一行落到下一页
   const blockHeight = rows.reduce((sum, row) => sum + row.lines.length * size * 1.35 + gap, 0)
+  if (heading) sectionHeading(doc, heading, blockHeight)
   if (doc.y - blockHeight < doc.bottom) doc.addPage()
 
   rows.forEach((row) => {
@@ -159,7 +172,7 @@ export function kvList(doc, pairs, { x = doc.margin, width = doc.contentWidth, l
   })
 }
 
-export function signatureBlock(doc, { caption, name, date, x = doc.right - 180, width = 180 }) {
+export function signatureBlock(doc, { caption, name, date, width = 230, x = doc.right - width }) {
   doc.ensure(72)
   const lineY = doc.y - 34
   if (caption) doc.text(caption, x, lineY + 8, { size: 7.6, color: MUTED })

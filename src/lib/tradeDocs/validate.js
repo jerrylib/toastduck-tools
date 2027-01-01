@@ -1,5 +1,6 @@
 // 生成前的统一校验：缺数据就提示，不允许静默出错误单证
 import { num } from './format.js'
+import { exportableOrder, paymentOptions, paymentQr } from './payment.js'
 
 const hasNonLatin = (value) => {
   for (const ch of String(value)) {
@@ -31,12 +32,18 @@ export function validateOrder(order, totals) {
 
   checkText(issues, 'exporter.companyName', '出口商公司名称', order.exporter?.companyName)
   checkText(issues, 'exporter.address', '出口商地址', order.exporter?.address)
-  checkText(issues, 'exporter.bankName', '收款银行名称', order.exporter?.bankName, 'warn')
-  checkText(issues, 'exporter.accountNumber', '银行账号', order.exporter?.accountNumber, 'warn')
-  checkText(issues, 'exporter.swift', 'SWIFT / BIC', order.exporter?.swift, 'warn')
+  if (paymentOptions(meta.paymentTerms).length) {
+    if (!paymentQr(meta)) {
+      issues.push({ level: 'error', field: 'meta.alipayQr', message: '请重新选择支付宝收款码' })
+    }
+  } else {
+    checkText(issues, 'exporter.bankName', '收款银行名称', order.exporter?.bankName, 'warn')
+    checkText(issues, 'exporter.accountNumber', '银行账号', order.exporter?.accountNumber, 'warn')
+    checkText(issues, 'exporter.swift', 'SWIFT / BIC', order.exporter?.swift, 'warn')
+  }
 
-  checkText(issues, 'importer.companyName', '进口商公司名称', order.importer?.companyName)
-  checkText(issues, 'importer.address', '进口商地址', order.importer?.address)
+  checkText(issues, 'importer.companyName', '进口商公司名称', order.importer?.companyName, 'warn')
+  checkText(issues, 'importer.address', '进口商地址', order.importer?.address, 'warn')
 
   const delivery = order.delivery || {}
   if (!delivery.consigneeSameAsBuyer) {
@@ -55,7 +62,7 @@ export function validateOrder(order, totals) {
     const label = `第 ${index + 1} 行商品`
     if (!has(item.name)) issues.push({ level: 'error', field: `${prefix}.name`, message: `${label}缺少商品名称` })
     if (!has(item.description)) issues.push({ level: 'warn', field: `${prefix}.description`, message: `${label}缺少商品描述，单证描述可能过于简略` })
-    if (!has(item.hsCode)) issues.push({ level: 'error', field: `${prefix}.hsCode`, message: `${label}缺少 HS Code` })
+    if (!has(item.hsCode)) issues.push({ level: 'warn', field: `${prefix}.hsCode`, message: `${label}缺少海关编码（HS Code）` })
     if (!has(item.originCountry)) issues.push({ level: 'error', field: `${prefix}.originCountry`, message: `${label}缺少原产国` })
     if (!has(item.unit)) issues.push({ level: 'error', field: `${prefix}.unit`, message: `${label}缺少计量单位` })
     if (num(item.quantity) <= 0) issues.push({ level: 'error', field: `${prefix}.quantity`, message: `${label}数量必须大于 0` })
@@ -98,8 +105,8 @@ export function validateOrder(order, totals) {
   })
 
   const logistics = order.logistics || {}
-  checkText(issues, 'logistics.portOfLoading', '起运港', logistics.portOfLoading)
-  checkText(issues, 'logistics.portOfDischarge', '卸货港', logistics.portOfDischarge)
+  checkText(issues, 'logistics.portOfLoading', '起运港', logistics.portOfLoading, 'warn')
+  checkText(issues, 'logistics.portOfDischarge', '卸货港', logistics.portOfDischarge, 'warn')
   checkText(issues, 'logistics.etd', '预计离港日期 ETD', logistics.etd, 'warn')
   checkText(issues, 'logistics.eta', '预计到达日期 ETA', logistics.eta, 'warn')
   checkText(issues, 'logistics.vessel', '船名 / 航班号', logistics.vessel, 'warn')
@@ -124,7 +131,7 @@ export function validateOrder(order, totals) {
 
   // PDF 使用 Helvetica，非拉丁字符无法正常渲染
   const textValues = [
-    order.exporter, order.importer, order.delivery, order.logistics,
+    exportableOrder(order).exporter, order.importer, order.delivery, order.logistics,
     ...items, ...packages,
   ].flatMap((group) => Object.values(group || {}))
   const nonLatin = textValues.some((value) => typeof value === 'string' && hasNonLatin(value))

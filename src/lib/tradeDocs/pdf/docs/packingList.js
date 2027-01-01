@@ -88,7 +88,6 @@ export async function buildPackingList(order, totals) {
     doc.paragraph(order.logistics.shippingMarks, { size: 8, lineHeight: 11, gap: 10 })
   }
 
-  sectionHeading(doc, 'HANDLING NOTES', 100)
   kvList(doc, [
     ['Package Type', order.logistics.packageType],
     ['Container No.', order.logistics.containerNo],
@@ -96,7 +95,7 @@ export async function buildPackingList(order, totals) {
     ['Shipping Method', order.logistics.method],
     ['Port of Loading', order.logistics.portOfLoading],
     ['Port of Discharge', order.logistics.portOfDischarge],
-  ], { labelWidth: 110, size: 7.8 })
+  ], { heading: 'HANDLING NOTES', labelWidth: 110, size: 7.8 })
 
   signatureBlock(doc, {
     caption: `For and on behalf of ${order.exporter.companyName || 'the Seller'}`,
